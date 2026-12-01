@@ -469,6 +469,7 @@ LINK_DEST = {
 
 
 def _place(src, dest, copy):
+    src, dest = os.path.normpath(src), os.path.normpath(dest)  # mklink rejects forward slashes
     if os.path.lexists(dest):
         if os.path.realpath(dest) == os.path.realpath(src):
             return f'{dest}: already linked'
@@ -494,8 +495,11 @@ def cmd_install(a):
         print('install: rules markers not found in SKILL.md')
         return 1
     block = f'<!-- lean:rules-start -->\n## Lean code\n{m.group(1).strip()}\n<!-- lean:rules-end -->\n'
-    targets = a.target or [t for t in ('AGENTS.md', 'CLAUDE.md') if os.path.exists(os.path.join(root, t))] \
-        or ['AGENTS.md', 'CLAUDE.md']
+    if a.user and not a.target:
+        targets = []  # user-level install: do not touch the current project's rules files
+    else:
+        targets = a.target or [t for t in ('AGENTS.md', 'CLAUDE.md') if os.path.exists(os.path.join(root, t))] \
+            or ['AGENTS.md', 'CLAUDE.md']
     for t in targets:
         path = os.path.join(root, t)
         old = ''
