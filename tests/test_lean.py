@@ -1,0 +1,218 @@
+"""End-to-end tests for lean.py. Run: python -m unittest discover -s tests"""
+import contextlib
+import io
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', 'lean-code', 'scripts'))
+import extract as ex  # noqa: E402
+import lean  # noqa: E402
+
+DATE_PY = '''
+def parse_date(text, fmt="iso"):
+    """Parse a date string into a date object."""
+    parts = text.split("-")
+    return (int(parts[0]), int(parts[1]), int(parts[2]))
+
+
+def format_date(d):
+    return "%04d-%02d-%02d" % d
+'''
+
+HANDLERS_TS = '''
+import { Request } from "express";
+
+export function parseDateParam(req: Request): Date | null {
+  const raw = req.query["date"];
+  return raw ? new Date(String(raw)) : null;
+}
+'''
+
+ORDERS_TS = '''
+export function totalOrders(items: Item[]): number {
+  let sum = 0;
+  for (const item of items) {
+    if (item.active && item.price > 0 && item.quantity > 0) {
+      sum += item.price * item.quantity * (1 - item.discount / 100);
+    }
+  }
+  return Math.round(sum * 100) / 100;
+}
+'''
+
+
+def run(root, *args):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        lean.main(['--root', root, *args])
+    return buf.getvalue()
+
+
+def write(root, rel, text):
+    path = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(textwrap.dedent(text))
+
+
+def git(root, *args):
+    subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', *args], cwd=root, check=True,
+                   capture_output=True)
+
+
+class Base(unittest.TestCase):
+    use_git = True
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix='lean code ')  # space in path on purpose
+        self.root = os.path.join(self.tmp, 'proj')
+        os.makedirs(self.root)
+        write(self.root, 'src/utils/date.py', DATE_PY)
+        write(self.root, 'src/api/handlers.ts', HANDLERS_TS)
+        write(self.root, 'src/api/orders.ts', ORDERS_TS)
+        if self.use_git:
+            git(self.root, 'init', '-q')
+            git(self.root, 'add', '.')
+            git(self.root, 'commit', '-qm', 'init')
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+
+class TestTokens(unittest.TestCase):
+    def test_ident_tokens(self):
+        self.assertEqual(ex.ident_tokens('parseDateString'), ['parse', 'date', 'string'])
+        self.assertEqual(ex.ident_tokens('HTTPServer'), ['http', 'server'])
+        self.assertEqual(ex.ident_tokens('user_id'), ['user', 'id'])
+        self.assertEqual(ex.ident_tokens('get-user-ID'), ['get', 'user', 'id'])
+
+    def test_regex_symbols(self):
+        cs = 'public class Repo {\n  public async Task<User> GetUserById(int id) {\n    return Find(id);\n  }\n}\n'
+        names = [n for _, _, n in ex._regex_symbols(cs, 'c')]
+        self.assertEqual(names, ['Repo', 'GetUserById'])
+        js = 'const toDate = (s) => new Date(s);\nexport default function render() {}\n'
+        self.assertEqual([n for _, _, n in ex._regex_symbols(js, 'js')], ['toDate', 'render'])
+
+    def test_lex_drops_comments_imports_types(self):
+        ts = 'import x from "y";\n// note\ninterface A { a: string; b: number }\nconst z = "http://q"; /* c */\n'
+        self.assertEqual([t for t, _ in ex.lex(ts, 'js')], ['const', 'z', '=', 'STR', ';'])
+
+
+class TestGit(Base):
+    def test_find(self):
+        out = run(self.root, 'find', 'parse date time timestamp')
+        lines = out.splitlines()
+        self.assertEqual(lines[0], '# parse date time timestamp')
+        self.assertTrue(any('src/utils/date.py:2 parse_date(text, fmt="iso")' in l for l in lines), out)
+        self.assertTrue(any('src/api/handlers.ts:' in l and 'parseDateParam' in l for l in lines), out)
+
+    def test_find_multi_group_and_no_match(self):
+        out = run(self.root, 'find', 'order total sum', 'zzzz qqqq')
+        self.assertIn('totalOrders', out)
+        self.assertIn('# zzzz qqqq\n(no match)', out)
+
+    def test_incremental_and_delete(self):
+        run(self.root, 'index')
+        self.assertIn('index: 0 files updated', run(self.root, 'index'))
+        os.remove(os.path.join(self.root, 'src/utils/date.py'))
+        run(self.root, 'index')
+        self.assertNotIn('parse_date', run(self.root, 'find', 'parse date'))
+
+    def test_branch_switch_and_rename(self):
+        run(self.root, 'index')
+        git(self.root, 'checkout', '-qb', 'feature')
+        git(self.root, 'mv', 'src/utils/date.py', 'src/utils/dates.py')
+        git(self.root, 'commit', '-qm', 'rename')
+        out = run(self.root, 'find', 'parse date')
+        self.assertIn('src/utils/dates.py:2', out)
+        self.assertNotIn('src/utils/date.py:', out)
+        git(self.root, 'checkout', '-q', '-')
+        out = run(self.root, 'find', 'parse date')
+        self.assertIn('src/utils/date.py:2', out)
+        self.assertNotIn('dates.py', out)
+
+    def test_reverted_dirty_file_is_reindexed(self):
+        run(self.root, 'index')
+        p = os.path.join(self.root, 'src/api/orders.ts')
+        with open(p, encoding='utf-8') as f:
+            orig = f.read()
+        write(self.root, 'src/api/orders.ts', orig.replace('totalOrders', 'grandTotal'))
+        self.assertIn('grandTotal', run(self.root, 'find', 'grand total'))
+        git(self.root, 'checkout', '--', 'src/api/orders.ts')
+        self.assertNotIn('grandTotal', run(self.root, 'find', 'grand total'))
+
+    def test_check_clean_is_silent(self):
+        write(self.root, 'src/api/orders.ts', ORDERS_TS + '\nexport const VERSION = 2;\n')
+        self.assertEqual([l for l in run(self.root, 'check').splitlines() if not l.startswith('note:')], [])
+
+    def test_check_similar(self):
+        write(self.root, 'src/ui/table.ts', 'export function formatDate(d: Date): string {\n  return d.toISOString();\n}\n')
+        out = run(self.root, 'check')
+        self.assertIn('SIMILAR  formatDate (src/ui/table.ts:1) ≈ format_date (src/utils/date.py:', out)
+
+    def test_check_dup_exact_and_only_changed_lines(self):
+        body = ORDERS_TS.replace('totalOrders', 'totalInvoices')
+        write(self.root, 'src/api/invoices.ts', body)
+        out = run(self.root, 'check', os.path.join(self.root, 'src/api/invoices.ts'))
+        self.assertRegex(out, r'DUP      src/api/invoices\.ts:\d+-\d+ ≈ src/api/orders\.ts:\d+-\d+ \(\d+ tokens, exact\)')
+        git(self.root, 'add', '.')
+        git(self.root, 'commit', '-qm', 'dup')
+        write(self.root, 'src/api/invoices.ts', body + '\nexport const X = 1;\n')
+        self.assertNotIn('DUP', run(self.root, 'check'))  # old duplicate, untouched lines
+
+    def test_check_structural_dup(self):
+        renamed = ORDERS_TS.replace('item', 'row').replace('sum', 'acc').replace('totalOrders', 'f')
+        long = renamed + renamed.replace('function f', 'function g')
+        write(self.root, 'src/a.ts', long)
+        write(self.root, 'src/b.ts', long.replace('row', 'line').replace('acc', 'total'))
+        out = run(self.root, 'check', os.path.join(self.root, 'src/b.ts'))
+        self.assertIn('structural', out)
+
+    def test_pattern_for_helper_copied_to_many_files(self):
+        helper = ORDERS_TS + ORDERS_TS.replace('totalOrders', 'subTotal')
+        for i in range(6):
+            write(self.root, f'src/m{i}.ts', f'export const ID = {i};\n' + helper)
+        out = run(self.root, 'check', os.path.join(self.root, 'src/m0.ts'))
+        self.assertIn('PATTERN  src/m0.ts:', out)
+        self.assertNotIn('DUP', out)
+
+    def test_install_idempotent(self):
+        write(self.root, 'CLAUDE.md', '# Project\n')
+        self.assertIn('rules: CLAUDE.md updated', run(self.root, 'install'))
+        self.assertIn('rules: CLAUDE.md up to date', run(self.root, 'install'))
+        with open(os.path.join(self.root, 'CLAUDE.md'), encoding='utf-8') as f:
+            text = f.read()
+        self.assertTrue(text.startswith('# Project\n'))
+        self.assertEqual(text.count('lean:rules-start'), 1)
+        self.assertIn('## Lean code\n- Adding a function/class/helper', text)
+
+    def test_install_link_copy(self):
+        out = run(self.root, 'install', '--link', 'claude', '--copy')
+        self.assertTrue(os.path.isfile(os.path.join(self.root, '.claude/skills/lean-code/SKILL.md')), out)
+
+    def test_cli_subprocess_with_spaces(self):
+        script = os.path.join(HERE, '..', 'lean-code', 'scripts', 'lean.py')
+        r = subprocess.run([sys.executable, script, 'find', 'parse date'], cwd=self.root, capture_output=True,
+                           text=True, encoding='utf-8')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('parse_date', r.stdout)
+
+
+class TestNoGit(Base):
+    use_git = False
+
+    def test_find_and_check_without_git(self):
+        self.assertIn('parse_date', run(self.root, 'find', 'parse date'))
+        write(self.root, 'src/ui/table.ts', 'export function formatDate(d: Date): string {\n  return "";\n}\n')
+        self.assertIn('SIMILAR', run(self.root, 'check', os.path.join(self.root, 'src/ui/table.ts')))
+        self.assertIn('not a git repo', run(self.root, 'check'))
+
+
+if __name__ == '__main__':
+    unittest.main()
