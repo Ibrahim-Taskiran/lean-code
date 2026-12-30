@@ -537,6 +537,10 @@ class TestGit(Base):
     def test_check_reports_paths_it_cannot_check(self):
         self.assertIn('note: nope.py is not a file', run(self.root, 'check', 'nope.py'))
         self.assertIn('note: src is not a file', run(self.root, 'check', 'src'))
+        self.assertFalse(os.path.exists(os.path.join(self.root, '.lean-code')))   # nothing left to check: no index
+
+    def test_no_command_shows_an_example(self):
+        self.assertIn('example: lean.py find', run(self.root))
 
     def test_project_files_cannot_change_the_tools(self):
         write(self.root, '.ctags.d/x.ctags', '--languages=-Python\n')
@@ -560,7 +564,13 @@ class TestNoGit(Base):
         self.assertIn('parse_date', run(self.root, 'find', 'parse date'))
         write(self.root, 'src/ui/table.ts', COPY_TS)
         self.assertIn('SAME', run(self.root, 'check', os.path.join(self.root, 'src/ui/table.ts')))
-        self.assertIn('not a git repo', run(self.root, 'check'))
+        self.assertIn('Run `git init`', run(self.root, 'check'))
+
+    def test_a_huge_folder_without_git_is_not_searched(self):
+        with mock.patch.object(lean, 'MAX_FILES', 2), self.assertRaises(SystemExit) as stop:
+            run(self.root, 'find', 'parse date')
+        self.assertIn('not a git repository and has more than 2 files', str(stop.exception))
+        self.assertFalse(os.path.exists(os.path.join(self.root, '.lean-code')))
 
 
 if __name__ == '__main__':

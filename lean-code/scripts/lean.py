@@ -16,6 +16,7 @@ import sys
 import tempfile
 import time
 from collections import Counter
+from itertools import islice
 
 sys.dont_write_bytecode = True   # no __pycache__ in a project's copy of the skill
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -32,7 +33,7 @@ SKIP_DIRS = {'node_modules', '.venv', 'venv', 'build', 'dist', '.git', 'target',
              '__pycache__', '.idea', '.vs', '.vscode', 'Library', 'Temp', '.godot', 'vendor', '.next', 'coverage', 'htmlcov',
              'playwright-report'}
 FIND_PER_GROUP, FIND_TOTAL, CHECK_TOTAL = 8, 25, 25
-HOOK_MAX_FILES = 5000
+MAX_FILES = 5000               # the guard does not index a larger project, no command walks a larger folder without git
 HOOK_ROUNDS = 3                # the guard sends the agent back at most this often per turn
 HOOK_ADVICE = {
     'TEST': 'The project\'s tests fail. Fix what your change broke; if it failed before, say so and finish:',
@@ -116,6 +117,9 @@ _open_dbs = []
 
 def open_db(root):
     d = os.path.join(root, '.lean-code')
+    if not os.path.isdir(d) and git(root, 'rev-parse') is None and next(islice(_walk(root), MAX_FILES, None), None):
+        sys.exit(f'lean-code: {root} is not a git repository and has more than {MAX_FILES} files. '
+                 'Go to the folder of your project, or run `git init` there.')
     os.makedirs(d, exist_ok=True)
     gi = os.path.join(d, '.gitignore')
     if not os.path.exists(gi):
@@ -500,11 +504,12 @@ def cmd_check(a):
     if a.files:
         # agents pass paths relative to the cwd or to the root
         paths = [rel(root, f if os.path.exists(f) else os.path.join(root, f)) for f in a.files]
-        for p in paths:
-            if p.startswith('../') or not os.path.isfile(os.path.join(root, p)):
+        for p in paths[:]:
+            if p.startswith('../') or not os.path.isfile(os.path.join(root, p)) and p not in (dirty or ()):
                 print(f'note: {p} is not a file in this project, skipped')
+                paths.remove(p)
     elif dirty is None:
-        print('check: pass the changed files (not a git repo)')
+        print('check: this folder is not a git repository. Run `git init`, or name the files: lean.py check a.py b.py')
         return 2
     if not any(ex.family(p) for p in paths):
         return 0
@@ -635,7 +640,7 @@ def _test(db, root, command):
 def _inspect(db, root, changed, base, command):
     """({kind: lines}, one line for the user)"""
     # shortcut: no first index of a very large repository inside a hook; `lean.py index` once enables it
-    if len(changed) > MASS_CHANGE or meta(db, 'head') is None and len(zsplit(git(root, 'ls-files', '-z'))) > HOOK_MAX_FILES:
+    if len(changed) > MASS_CHANGE or meta(db, 'head') is None and len(zsplit(git(root, 'ls-files', '-z'))) > MAX_FILES:
         copies = dead = None
     else:
         copies = [x for x in duplicates(db, root, _checkable(root, changed), base) if _worth_a_turn(x)]
@@ -812,10 +817,11 @@ def main(argv=None):
             s.reconfigure(encoding='utf-8', errors='replace')
         except (AttributeError, ValueError):
             pass
-    ap = argparse.ArgumentParser(prog='lean.py', description='lean-code: reuse-first, duplicate-aware coding helper')
+    ap = argparse.ArgumentParser(prog='lean.py', description='lean-code: find code that already exists, check your changes',
+                                 epilog='example: lean.py find "parse date" "format money"')
     ap.add_argument('--root', help='project root (default: git top level or cwd)')
     ap.add_argument('--version', action='version', version=VERSION)
-    sub = ap.add_subparsers(dest='cmd', required=True)
+    sub = ap.add_subparsers(dest='cmd', metavar='command')
     p = sub.add_parser('install', help='write rules into AGENTS.md/CLAUDE.md, optionally link the skill')
     p.add_argument('--target', action='append', help='rules file (repeatable); default: existing AGENTS.md/CLAUDE.md')
     p.add_argument('--link', nargs='+', choices=sorted(LINK_DEST), help='place the skill folder for these tools')
@@ -824,10 +830,13 @@ def main(argv=None):
     sub.add_parser('index', help='update the symbol index incrementally')
     p = sub.add_parser('find', help='search existing symbols; one argument per need')
     p.add_argument('queries', nargs='+')
-    p = sub.add_parser('check', help='report SAME / DUP / PATTERN for changed files')
+    p = sub.add_parser('check', help='report copied code and functions without a use in changed files')
     p.add_argument('files', nargs='*', help='default: files changed in git')
     sub.add_parser('hook', help='for SessionStart (prints the rules) and Stop (checks the change); reads the event on stdin')
     a = ap.parse_args(argv)
+    if not a.cmd:
+        ap.print_help()
+        return 2
     if a.root:
         a.root = os.path.abspath(a.root)
     try:

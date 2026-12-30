@@ -44,6 +44,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - No `__pycache__` is written into a project's copy of the skill.
 - `--root` pointing at a subdirectory of a git repository silently missed changes.
 - `check` prints a note for paths it cannot check instead of looking clean; paths may be relative to the root.
+- `find` and `check` stop with an explanation in a folder without git that has more than 5000 files, for example your home
+  folder, instead of reading all of it. `lean.py` without a command shows the help.
 - An installed copy of the skill is no longer indexed or checked as project code.
 - `install --copy` refreshes an earlier copy.
 - `.tsx`, `.mts` and `.cts` files, arrow functions and exported constants are indexed.
