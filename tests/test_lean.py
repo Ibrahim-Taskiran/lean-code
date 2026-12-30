@@ -77,7 +77,8 @@ class Base(unittest.TestCase):
     use_git = True
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix='lean code ', ignore_cleanup_errors=True)  # space in path on purpose
+        quiet = {'ignore_cleanup_errors': True} if sys.version_info >= (3, 10) else {}
+        tmp = tempfile.TemporaryDirectory(prefix='lean code ', **quiet)  # space in path on purpose
         self.addCleanup(tmp.cleanup)
         self.tmp = tmp.name
         self.root = os.path.join(self.tmp, 'proj')
@@ -369,7 +370,7 @@ class TestGit(Base):
         write(self.root, 'src/a.py', 'x = 1\n')
         self.assertEqual(self.hook()[0], '')   # no tests yet
         write(self.root, 'tests/test_a.py', 'assert 1\n')
-        self.assertIn('declined, finish:\ngit config lean-code.test "<test command>"', self.hook()[0])
+        self.assertIn('user and finish:\ngit config lean-code.test "<test command>"', self.hook()[0])
         self.assertIn('| no test command |', self.hook(stop_hook_active=True)[1])   # it never runs anything by itself
         write(self.root, 'src/a.py', 'x = 2\n')
         self.assertEqual(self.hook()[0], '')   # declined, so not again
@@ -431,7 +432,8 @@ class TestGit(Base):
         self.assertIn('AssertionError', self.hook()[0])   # it was fixed in between, so it is new again
 
     def test_hook_commands_of_the_plugin(self):
-        """Claude Code uses bash, Codex uses the shell of the user. Folder names with a space and with other letters work."""
+        """Claude Code uses bash, Codex the shell of the user, Antigravity sh or cmd in the folder of the plugin. Folder names with
+        a space and with other letters work."""
         plugin, project = os.path.join(self.root, 'eklenti ğ ş'), os.path.join(self.root, 'proje ı ö')
         shutil.copytree(os.path.join(HERE, '..', 'lean-code'), os.path.join(plugin, 'lean-code'))
         write(project, 'a.py', 'def one():\n    return 1\n')
@@ -455,6 +457,23 @@ class TestGit(Base):
                     out = json.loads(p.stdout)
                     self.assertIn('ğ ş/lean-code/scripts/lean.py' if event == 'SessionStart' else 'lean-code: 1 file, +2 -0',
                                   out.get('systemMessage') or out['hookSpecificOutput']['additionalContext'])
+        shutil.copy(os.path.join(HERE, '..', 'hooks.json'), plugin)
+        with open(os.path.join(plugin, 'hooks.json'), encoding='utf-8') as f:
+            hook, = json.load(f)['lean-code']['SessionStart']
+        stdin = json.dumps({'cwd': project, 'hookEventName': 'SessionStart', 'conversationId': 'a'})
+        p = subprocess.run(hook['command'], input=stdin.encode(), capture_output=True, shell=True, cwd=plugin)
+        self.assertIn('ğ ş/lean-code/scripts/lean.py', json.loads(p.stdout)['injectSteps'][0]['systemMessage']['systemMessage'])
+
+    def test_hook_in_antigravity(self):
+        def stop(session='a', reason='NO_TOOL_CALL', again=False):
+            return json.loads(self.hook_output(hookEventName='Stop', conversationId=session, rootConversationId='a',
+                                               terminationReason=reason, continuationActive=again))
+        write(self.root, 'src/ui/table.ts', COPY_TS)
+        self.assertEqual((stop('subagent'), stop(reason='USER_CANCELED')), ({}, {}))
+        out = stop()
+        self.assertEqual(out['decision'], 'continue')
+        self.assertIn('SAME     sumOrders', out['reason'])
+        self.assertEqual(stop(again=True), {})   # there is no line for the user
 
     def test_hook_sends_the_agent_back_three_times_at_most(self):
         git(self.root, 'config', 'lean-code.test', f'"{sys.executable}" -c "import sys; sys.exit(\'error \' + open(\'src/a.py\').read())"')
@@ -658,8 +677,9 @@ class TestGit(Base):
         self.assertNotIn('~', run(self.root, 'find', 'parse date') if ex.ctags_path() else '')
 
     def test_plugin_version_matches(self):
-        with open(os.path.join(HERE, '..', '.claude-plugin', 'plugin.json'), encoding='utf-8') as f:
-            self.assertEqual(json.load(f)['version'], lean.VERSION)
+        for folder in ('.claude-plugin', '.antigravity-plugin'):
+            with open(os.path.join(HERE, '..', folder, 'plugin.json'), encoding='utf-8') as f:
+                self.assertEqual(json.load(f)['version'], lean.VERSION)
 
     def test_cli_subprocess_with_spaces(self):
         r = subprocess.run([sys.executable, LEAN, 'find', 'parse date'], cwd=self.root, capture_output=True,

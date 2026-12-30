@@ -41,7 +41,7 @@ HOOK_ADVICE = {
     'COPY': 'The project already has this code. If both do the same job, reuse it and delete yours; else leave it:',
     'UNUSED': 'Your change removed the last use of this. Delete it, unless code outside this repository calls it:',
     'SETUP': 'I can run the tests after each change, but no command is set. Run this once, with the command that runs all '
-             'tests of this project. The user approves or declines it; if declined, finish:',
+             'tests of this project. The user approves or declines it. If it does not work, show it to the user and finish:',
 }
 EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'   # git compares with it before the first commit
 HOOK_LINES = 12                # per kind of finding
@@ -794,16 +794,32 @@ def _guard(root, event, start):
     return out
 
 
+def _for_antigravity(out):
+    """The output in the form of Antigravity. It has none for a line that only the user sees."""
+    if 'hookSpecificOutput' in out:
+        return {'injectSteps': [{'systemMessage': {'systemMessage': out['hookSpecificOutput']['additionalContext']}}]}
+    return {'decision': 'continue', 'reason': out['reason']} if 'reason' in out else {}
+
+
 def cmd_hook(a):
-    """Hook of Claude Code and Codex. SessionStart prints the rules, Stop checks what changed since the last check."""
+    """Hook of Claude Code, Codex and Antigravity. SessionStart prints the rules, Stop checks what changed since the last check."""
     event = json.load(sys.stdin.buffer)   # always UTF-8, unlike sys.stdin on Windows
+    antigravity, check = 'hookEventName' in event, True
+    if antigravity:
+        # A subagent ends inside the turn of its parent, which is checked as a whole. Nobody waits after an error or a cancel.
+        check = event['conversationId'] == event.get('rootConversationId', event['conversationId']) \
+            and event.get('terminationReason', 'NO_TOOL_CALL') == 'NO_TOOL_CALL'
+        event.update(hook_event_name=event['hookEventName'], session_id=event['conversationId'],
+                     stop_hook_active=event.get('continuationActive'))
     root, start = find_root(a.root or event.get('cwd') or os.getcwd()), event.get('hook_event_name') == 'SessionStart'
     out = _session_rules(root, event.get('source')) if start else None
     try:
-        out = _guard(root, event, start) or out
+        out = check and _guard(root, event, start) or out
     except Exception as e:   # trouble in the guard must not get in the way of the work, but the user has to know
         out = out or {'systemMessage': f'lean-code: this change was not checked. {type(e).__name__}: {e}'}
-    if out:
+    if antigravity:
+        out = _for_antigravity(out or {})
+    if out is not None:
         print(json.dumps(out))   # JSON, because PowerShell (Codex on Windows) breaks non-ASCII letters in plain text
     return 0
 

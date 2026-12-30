@@ -1,0 +1,13 @@
+{
+  "name": "lean-code",
+  "displayName": "lean-code",
+  "version": "1.0.0",
+  "description": "Short AI-written code that fits your project. When the agent is done, a guard runs your tests and looks for copies and unused functions.",
+  "author": {
+    "name": "Ibrahim Taskiran"
+  },
+  "homepage": "https://github.com/Ibrahim-Taskiran/lean-code",
+  "repository": "https://github.com/Ibrahim-Taskiran/lean-code",
+  "license": "MIT",
+  "keywords": ["code-reuse", "duplication", "dead-code", "tests", "tokens", "hooks"]
+}

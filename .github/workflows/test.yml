@@ -15,8 +15,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ["3.10", "3.13"]
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.9", "3.13"]
+        include:
+          - {os: macos-latest, python: "3.13"}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -24,6 +26,9 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Unit tests
         run: python -m unittest discover -s tests
+      - name: Unit tests with the Python that comes with macOS
+        if: runner.os == 'macOS'
+        run: /usr/bin/python3 -m unittest discover -s tests
 
   test-with-tools:
     name: test (ubuntu, universal-ctags)
