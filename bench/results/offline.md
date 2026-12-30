@@ -60,7 +60,8 @@ Every function of the repository was treated as new.
 
 A prototype looked for list searches, sorting, database and network calls inside loops. In umami, eShop and
 bulletproof-react 22 of 30 reports were false (73%): short or fixed lists, retry loops, batches that were already
-batched. Without knowing how large the data is, the text of the code is not enough. The rule for the agent stays.
+batched. Without knowing how large the data is, the text of the code is not enough. The rule for the agent showed no
+effect in the A/B runs and was removed later.
 
 ### Data tables
 

@@ -1,7 +1,7 @@
 # lean-code — Tasarım Dokümanı
 
 > Claude Code, Codex ve Antigravity için **dilden bağımsız** bir agent skill'i.
-> Amaç: AI'ın yazdığı kodu **daha kısa, tekrarsız ve algoritmik olarak verimli** hale getirmek; bunu yaparken **toplam token kullanımını artırmamak, mümkünse azaltmak.**
+> Amaç: AI'ın yazdığı kodu **daha kısa ve tekrarsız** hale getirmek; bunu yaparken **toplam token kullanımını artırmamak, mümkünse azaltmak.**
 
 | | |
 |---|---|
@@ -12,11 +12,11 @@
 
 ---
 
-## 0. Ölçümden sonraki durum (2026-12-30)
+## 0. Ölçümden sonraki durum (2026-12-31)
 
 > Bu bölüm geçerli tasarımdır. Aşağıdaki bölümler ilk taslaktır; çelişki olursa bu bölüm esas alınır.
 
-**Temel fikir:** Yapay zekâ projene uyan, kısa, tekrarsız ve hızlı kod yazar; iş bitince bekçi token harcamadan kontrol eder.
+**Temel fikir:** Yapay zekâ projene uyan, kısa ve tekrarsız kod yazar; iş bitince bekçi token harcamadan kontrol eder.
 
 Ürün iki parçadır: en çok beş maddelik **kurallar** (içinde `find` komutu) ve **bekçi** (Stop hook; Claude Code ve Codex).
 
@@ -24,7 +24,7 @@
 
 | Parça | Ne yapar | Kanıt |
 |---|---|---|
-| Test | Kullanıcının verdiği komutu çalıştırır; ajana yalnız hata satırları gider | 105 oturumun 28'i son değişiklikten sonra test etmeden bitti |
+| Test | Kullanıcının onayladığı komutu çalıştırır; ajana yalnız hata satırları gider | 105 oturumun 28'i son değişiklikten sonra test etmeden bitti |
 | Kopya | `SAME` ve başka dosyadan birebir `DUP` | AI commit'lerinin %6'sında konuşur |
 | Ölü fonksiyon | `UNUSED`: değişiklik son kullanımı sildi, fonksiyon kaldı | 30 bulgunun 28'i doğru |
 | Özet | Kullanıcıya tek satır; modele gitmez | sahte modelle uçtan uca denendi |
@@ -32,6 +32,9 @@
 - Ajan her sorunu bir kez duyar, bir turda en çok üç kez geri gönderilir. Temizse 0 token.
 - Hook izin sormadan çalışır. Bu yüzden test komutu yalnız `.git/config` içinden okunur (`git config lean-code.test "npm test"`);
   klonlanan bir repo kendi komutunu getiremez.
+- Projede test varsa ve komut yoksa bekçi ajana bir kez söyler: ajan komutu önerir, kullanıcı araç izniyle onaylar ya da
+  reddeder. Reddedilirse bir daha sorulmaz. Git komutlarına genel izin veren kullanıcıda soru çıkmaz.
+- `.html` sayfalarında yalnız `<script>` içindeki JavaScript okunur; sayfanın geri kalanı fonksiyon için kullanım sayılır.
 - Test 120 saniyeyi geçerse durdurulur ve komut değişene kadar kapalı kalır.
 
 **ponytail varken neden lean-code?** ponytail yazmadan önce öğüt verir. lean-code iş bitince kanıt verir.
@@ -48,16 +51,18 @@
 **Sıfırdan proje (tur 4, Haiku ve Sonnet, 16 oturum):** dört kurulum da gizli testlerin hepsini geçti. Kod satırı skill'siz
 hâle göre lean-code −%28, ponytail −%22, ikisi birlikte −%19; lean-code dört karşılaştırmanın dördünde en kısaydı. Token farkı
 projeye göre −%43 ile +%55 arasında, tasarruf kanıtlı değil. İkisini birlikte kurmanın faydası görülmedi.
-Çıkan eksikler: boş projede test yazılmadı (0/4), boş liste mesajı gibi küçük kolaylıklar atlandı, bekçi `index.html` içindeki
-JavaScript'i görmüyor.
+Çıkan eksikler giderildi, **etkisi henüz ölçülmedi**: boş projede test yazılmıyordu (0/4), boş liste mesajı gibi küçük
+kolaylıklar atlanıyordu, bekçi `index.html` içindeki JavaScript'i görmüyordu.
 
 **Çıkarılanlar:** `SIMILAR` (%74 yanlış alarm), `lizard` / CCN, karmaşıklık kapısı ve `references/` (hiç işe yaramadı),
-döngü denetimi (%73 yanlış alarm; yalnız kural satırı kaldı, etkisi kanıtlanmadı), `impact`.
+döngü denetimi (%73 yanlış alarm) ve döngü kuralı (iki görev onsuz da doğru çözüldü), `impact`.
 **Açık soru:** eklentide `find` 18 oturumun 7'sinde çağrıldı (kurallar `CLAUDE.md` içindeyken 18/18). Kuralların hook ile gelmesi
 ya da cümlenin yeri neden olabilir; sıradaki ölçümün konusu.
 **Bekçide denenip bırakılanlar:** yazarken isimle ipucu (22 kaçan durumun 2'sinde doğru), unutulan ikiz fonksiyon (24 bulgu, 4
 doğru), birlikte değişen dosyalar, yeni ama kullanılmayan fonksiyon (istenen fonksiyonu da raporlar).
-**Kanıtlanmayan:** döngü kuralının faydası ve yeni bekçinin gerçek oturumdaki faydası (yalnız geçmiş commit'lerde ölçüldü).
+**Denenip bırakılan fikir:** bitmiş projeyi kısaltma modu. On projede kopya ve kullanılmayan kod çoğunlukla satırların %1–3'ü;
+gerisi çalışan kodu yeniden yazmayı ister.
+**Kanıtlanmayan:** son iki kural değişikliği ve yeni bekçinin gerçek oturumdaki faydası (yalnız geçmiş commit'lerde ölçüldü).
 **Ayrı skill olacak:** mimari ve tasarım. Ayrıntılar: `bench/results/ab.md`, `bench/results/offline.md`.
 
 ---

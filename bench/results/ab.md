@@ -146,6 +146,10 @@ that the first session of a group has to fill; both are in `ab-round4.jsonl`.
   inside `index.html`.
 - Haiku tried `find` once in a folder without code, where it cannot help.
 
+Changed after this round, **not measured yet**: the test rule also names the first test of a project, a rule asks for
+messages about empty lists, wrong input and damaged files (it replaces the loop rule), the guard reads the JavaScript inside
+pages, and the agent proposes the test command.
+
 <details><summary>The two prompts</summary>
 
 ```text

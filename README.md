@@ -1,17 +1,19 @@
 # lean-code
 
-AI writes short, fast code that fits your project and does not repeat it. When the agent is done, a guard checks the
+AI writes short code that fits your project and does not repeat it. When the agent is done, a guard checks the
 result without spending tokens.
 
 For **Claude Code** and **Codex** (plugin with guard) and **Antigravity** (rules and commands). Works with any language.
 
 1. **Rules** (five lines, always loaded): search the project first, write the smallest change, name things in the
-   project's words, no search or I/O inside a loop over unbounded data, one small test.
+   project's words, keep the messages that a user needs, one small test.
 2. **`find`**: one command that answers "does this already exist?" with paths and lines instead of file contents.
 3. **Guard** (Claude Code, Codex): runs when the agent stops and checks the files that changed:
    - **Tests**: it runs your test command. If a test fails, only the lines of the failure go to the agent.
    - **Copies**: a new function does exactly what an existing one does, or a block is copied from another file.
    - **Unused**: the change removed the last use of a function, but the function is still there.
+
+   It also reads the JavaScript inside HTML pages.
 
 The agent hears about each problem once, and nothing at all if the change is clean, so that costs 0 tokens. You get one
 line after each change to the code. The model does not see it:
@@ -37,8 +39,7 @@ length is not certain (next section). Installing both brought no advantage in fo
 | Cost | $0.0136 | $0.0123, 0% [-19, +23] | $0.0109, -11% [-26, +5] |
 
 So it gives **shorter code at about the same cost**. It is not proven to save tokens, and the differences to ponytail are
-not certain. The two tasks that need the rule about loops were solved well without it. One model and one run per task is a
-small sample.
+not certain. One model and one run per task is a small sample.
 
 **New projects.** Haiku 5.5 and Sonnet 5.6 built an expense tracker for the terminal and a to-do page from an empty folder,
 one run each. Sums of the two projects:
@@ -52,8 +53,9 @@ one run each. Sums of the two projects:
 | Cost, Sonnet | $0.132 | $0.117 | $0.134 | $0.132 |
 
 lean-code was the shortest in all four comparisons. Its tokens went from -43% to +55% depending on the project, so a saving
-is not proven here either. Short has a price: it leaves out comforts that nobody asked for, for example a message for an
-empty list. It also wrote no tests here, although its rules ask for one. The guard had nothing to report.
+is not proven here either. Short had a price: lean-code left out comforts that nobody asked for, for example a message for
+an empty list, and wrote no tests. Two of the five rules were changed because of that. **The new text has not been measured
+yet.** The guard had nothing to report.
 
 **The guard** in the first runs only looked for copies; it spoke in 2 of 18 and the agent left the code as it was. The tests
 and the search for unused functions are newer and have not been measured with an agent yet. What is known:
@@ -86,15 +88,18 @@ codex plugin add lean-code@lean-code
 
 Then open `/hooks` in Codex and trust the two hooks, also after an update. Without that Codex does not run them.
 
-**Turn on the tests** (once per project; until then the guard only looks for copies and unused functions)
+**Turn on the tests** (once per project). When the guard sees that your project has tests, the agent proposes this command
+and you approve it (one short extra step per project). If you decline, it does not ask again and only looks for copies and
+unused functions. You can also set the command yourself, change it, or remove it with `--unset`:
 
 ```sh
 git config lean-code.test "npm test"
 ```
 
-The guard runs without a permission prompt. So it runs only this command, which you set yourself in `.git/config`; a cloned
-repository cannot bring its own. Tests that take more than 120 seconds are stopped and stay off until you set another
-command, for example one that runs only the fast tests.
+The guard runs without a permission prompt, and a test command can start anything. So it runs only the command in your
+`.git/config`; a cloned repository cannot bring its own. If you let the agent run every git command without asking, you
+will not see the question either. Tests that take more than 120 seconds are stopped and stay off until another command is
+set, for example one that runs only the fast tests.
 
 **Antigravity, or any of the three without the plugin**
 
@@ -157,6 +162,7 @@ UNUSED   formatTotal (src/utils/money.ts:14), only tests use it
 - In repositories with more than 5000 files the guard only runs the tests. Run `lean.py index` once to enable the rest.
   It also only runs the tests if more than 60 files changed.
 - `UNUSED` compares names. A function that only a framework calls can be reported although it is needed.
+- Tests that need a running editor or device, for example Unity tests, are not suited for the guard. Decline the question.
 - Codex on Windows needs the `py` launcher for the guard. `codex exec` does not show the line for the user.
 - Two agents that work in the same folder at the same time hear about each other's changes.
 - Copies between classes under the same method name are only found from 50 tokens.
