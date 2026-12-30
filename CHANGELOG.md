@@ -11,8 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `SAME`: `check` reports a new function whose body equals an existing one, also with other names.
 - `UNUSED`: `check` reports functions whose last use the change removed.
-- Guard: a Stop hook (`lean.py hook`) for Claude Code and Codex that checks what changed since its last check, also when
-  the agent has committed it. The agent hears about each new problem once, the user gets one line.
+- Guard: a Stop hook (`lean.py hook`) for Claude Code and Codex that checks what changed since its last check in the
+  session, also when the agent has committed it. The agent hears about each new problem once, the user gets one line.
   - It runs the tests with the command from `git config lean-code.test`. In a project with tests the agent proposes the
     command once, and the user approves or declines it.
   - It looks for copies (`SAME`, exact `DUP`) and for unused functions.
@@ -38,7 +38,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- An index written by another version is rebuilt instead of reused.
+- An index that is damaged or was written by another version is rebuilt instead of reused.
+- `check` no longer takes minutes on large files with many repeats, such as data tables.
 - Security: files in the scanned project could run or steer the tools (a local `lizard.py`, `.ctags.d/`, and on
   Windows a planted `git.exe` / `ctags.exe`).
 - No `__pycache__` is written into a project's copy of the skill.

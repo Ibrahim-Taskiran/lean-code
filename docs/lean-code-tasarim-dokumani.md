@@ -20,7 +20,9 @@
 
 Ürün iki parçadır: en çok beş maddelik **kurallar** (içinde `find` komutu) ve **bekçi** (Stop hook; Claude Code ve Codex).
 
-**Bekçi** iş bitince yalnız son kontrolden beri değişen dosyalara bakar. Ajanın kendi commit ettiği iş de buna girer.
+**Bekçi** iş bitince yalnız son kontrolden beri değişen dosyalara bakar. Ajanın kendi commit ettiği iş, silinen ve geri alınan
+dosya da buna girer; çekilen (`pull`) iş girmez. Her oturum neyin denetlendiğini kendisi tutar: `.git/lean-code/<oturum>.json`.
+Sıra: önce test, sonra kopya ve ölü fonksiyon. Böylece indeksteki bir sorun test sonucunu gizlemez.
 
 | Parça | Ne yapar | Kanıt |
 |---|---|---|
@@ -33,11 +35,13 @@
 - Hook izin sormadan çalışır. Bu yüzden test komutu yalnız `.git/config` içinden okunur (`git config lean-code.test "npm test"`);
   klonlanan bir repo kendi komutunu getiremez. Onay komut içindir: komutun başlattığı kod sonradan değişirse yine sormadan çalışır.
 - Projede test varsa ve komut yoksa bekçi ajana bir kez söyler: ajan komutu önerir, kullanıcı araç izniyle onaylar ya da
-  reddeder. Reddedilirse bir daha sorulmaz. Git komutlarına genel izin veren kullanıcıda soru çıkmaz.
+  reddeder. Soru proje başına bir kez gelir (`lean-code.asked`). Git komutlarına genel izin veren kullanıcıda soru çıkmaz.
+- Hook Python'u `-I` ile başlatır: projedeki `json.py` gibi bir dosya, Python'un kendi modülünün yerine çalışamaz.
 - `.html` sayfalarında yalnız `<script>` içindeki JavaScript okunur; sayfanın geri kalanı fonksiyon için kullanım sayılır.
 - Test 120 saniyeyi geçerse durdurulur ve komut değişene kadar kapalı kalır.
 
-**ponytail varken neden lean-code?** ponytail yazmadan önce öğüt verir. lean-code iş bitince kanıt verir.
+**ponytail varken neden lean-code?** ponytail yazmadan önce öğüt verir, incelemesi istenince çalışır. lean-code'un kontrolü
+kendiliğinden ve ajan hâlâ oturumdayken gelir.
 
 | Kriter (bölüm 8) | Hedef | Ölçülen | Sonuç |
 |---|---|---|---|
