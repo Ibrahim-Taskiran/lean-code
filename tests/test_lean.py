@@ -123,6 +123,12 @@ class TestTokens(unittest.TestCase):
         self.assertTrue(toks[4].startswith('\0'))
         self.assertIn('class', [t for t, _ in ex.lex('namespace A {\n  class B { }\n}\n', 'c')])
 
+    def test_only_the_script_of_a_page_is_code(self):
+        page = '<p>don\'t</p>\n<script type="application/json">{"a": 1}</script>\n<script>\nfunction save() { return 1 }\n</script>\n<p>'
+        self.assertEqual(ex._regex_symbols(page, 'html'), [(4, 'function', 'save')])
+        self.assertEqual(ex.lex(page, 'html')[0], ('function', 4))
+        self.assertEqual(ex._script('<script type="module">a()</script> <script src="b.js"></script>', 'html')[0].strip(), 'a()')
+
 
 class TestGit(Base):
     def test_find(self):
@@ -358,15 +364,51 @@ class TestGit(Base):
         os.remove(os.path.join(self.root, 'src/app.py'))   # a deleted file removes uses too
         self.assertIn('UNUSED   four (src/old.py:13)', run(self.root, 'check'))
 
+    def test_hook_asks_once_for_the_test_command(self):
+        write(self.root, 'src/a.py', 'x = 1\n')
+        self.assertEqual(self.hook()[0], '')   # no tests yet
+        write(self.root, 'tests/test_a.py', 'assert 1\n')
+        self.assertIn('declined, finish:\ngit config lean-code.test "<test command>"', self.hook()[0])
+        self.assertIn('| tests off |', self.hook(stop_hook_active=True)[1])   # it never runs anything by itself
+        write(self.root, 'src/a.py', 'x = 2\n')
+        self.assertEqual(self.hook()[0], '')   # declined, so not again
+        git(self.root, 'config', 'lean-code.test', f'"{sys.executable}" tests/test_a.py')
+        write(self.root, 'src/a.py', 'x = 3\n')
+        self.assertIn('| tests passed', self.hook()[1])
+
+    def test_hook_runs_the_tests_as_soon_as_the_user_approves(self):
+        write(self.root, 'tests/test_a.py', 'assert 1\n')
+        self.assertIn('git config lean-code.test', self.hook()[0])
+        git(self.root, 'config', 'lean-code.test', f'"{sys.executable}" tests/test_a.py')
+        self.assertIn('| tests passed', self.hook(stop_hook_active=True)[1])
+
+    def test_usual_test_command(self):
+        tests = ['tests/test_a.py']
+        self.assertIsNone(lean._usual_test(self.root, ['src/a.py']))
+        for package, command in (('{"scripts": {"build": "x", "test": "y"}}', 'npm test'),
+                                 ('{"scripts": {"test": "echo \\"Error: no test specified\\" && exit 1"}}', '<test command>'),
+                                 ('{"directories": {"test": "tests"}, "scripts": {"test:e2e": "y"}}', '<test command>')):
+            write(self.root, 'package.json', package)
+            self.assertEqual(lean._usual_test(self.root, tests), command)
+        write(self.root, 'go.mod', 'module x\n')
+        self.assertEqual(lean._usual_test(self.root, tests), 'go test ./...')
+
+    def test_hook_checks_the_javascript_inside_a_page(self):
+        page = '<button onclick="save()">Save</button>\n<script>%s\nfunction save() { return 1; }\nfunction load() { return 2; }\nload();\n</script>\n'
+        write(self.root, 'index.html', page % '')
+        self.commit('.')
+        write(self.root, 'index.html', page.replace('load();\n', '') % COPY_TS)
+        agent, _ = self.hook()
+        self.assertIn('SAME     sumOrders (index.html:3) = totalOrders (src/api/orders.ts:2)', agent)
+        self.assertIn('UNUSED   load (index.html:14)', agent)
+        self.assertNotIn('save', agent)   # the markup uses it
+        self.assertIn('| copies 1 | unused 1', self.hook(stop_hook_active=True)[1])
+        self.assertIn('~ index.html:3 sumOrders(items', run(self.root, 'find', 'sum orders'))
+
     def test_hook_runs_the_tests_of_the_user(self):
         write(self.root, 'check.py', 'import sys\nprint("ok 1")\nif "bug" in open("src/a.py").read():\n'
                                      '    sys.exit("src/a.py:7: AssertionError: 3 != 4")\n')
         write(self.root, 'src/a.py', 'x = "bug"\n')
-        self.assertIn('git config lean-code.test "<your test command>"', self.hook()[1])   # never runs anything by itself
-        write(self.root, 'package.json', '{"scripts": {"test": "x"}}')
-        self.assertEqual(lean._usual_test(self.root), 'npm test')
-        write(self.root, 'package.json', '{"scripts": {"test": "echo \\"Error: no test specified\\" && exit 1"}}')
-        self.assertEqual(lean._usual_test(self.root), '<your test command>')
         git(self.root, 'config', 'lean-code.test', f'"{sys.executable}" check.py')
         write(self.root, 'src/a.py', 'x = "a bug"\n')
         agent, _ = self.hook()

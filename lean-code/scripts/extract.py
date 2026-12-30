@@ -22,6 +22,7 @@ _EXTS = {
     'lua': 'lua',
     'gd': 'gd',
     'sh': 'sh bash zsh',
+    'html': 'html htm',   # only the JavaScript inside, see _script
 }
 FAMILY = {ext: fam for fam, exts in _EXTS.items() for ext in exts.split()}
 NO_BRACES = {'py', 'rb', 'lua', 'gd', 'sh'}
@@ -39,6 +40,21 @@ _GENERATED_NOTE = re.compile(r'@generated|auto-?generated|do not (?:edit|modify)
 
 def is_generated(path, text=''):
     return bool(_GENERATED.search(path) or _GENERATED_NOTE.search(text[:500]))
+
+
+_SCRIPT = re.compile(r'<script\b(?![^>]*\btype\s*=(?!\s*["\']?(?:module|[\w/-]*(?:javascript|babel|jsx|typescript))))[^>]*>'
+                     r'(.*?)</script', re.S | re.I)
+
+
+def _script(text, fam):
+    """(text, family) of the code: a page becomes its JavaScript on the same lines, any other file stays as it is."""
+    if fam != 'html':
+        return text, fam
+    out, last = '', 0
+    for m in _SCRIPT.finditer(text):
+        out += ('\n' * text.count('\n', last, m.start(1)) or ' ') + m.group(1)
+        last = m.end(1)
+    return out, 'js'
 
 
 # ---------------------------------------------------------------- name tokens
@@ -104,6 +120,7 @@ _C_LEAD = re.compile(r'^\s*(return|new|else|throw|await|yield|case|goto|delete|u
 
 
 def _regex_symbols(text, fam):
+    text, fam = _script(text, fam)
     out = []
     for i, line in enumerate(text.splitlines(), 1):
         if fam == 'c' and _C_LEAD.match(line):
@@ -220,10 +237,10 @@ def _signature(line, name):
 def symbols(root, texts):
     """texts: {relpath: text}. Returns {relpath: [(line, kind, name, signature, source, doc)]}.
     ctags first (one process); per-file regex fallback when ctags fails or finds nothing."""
-    found = _ctags_symbols(root, sorted(texts)) or {}
+    found = _ctags_symbols(root, sorted(p for p in texts if family(p) != 'html')) or {}
     out = {}
     for path, text in texts.items():
-        fam = family(path)
+        text, fam = _script(text, family(path))
         raw, src = found.get(path), 'ctags'
         if not raw:
             raw, src = _regex_symbols(text, fam), 'regex'
@@ -273,6 +290,7 @@ def lex(text, fam, raw=False):
     """[(token, line)] with comments, boilerplate lines and (brace languages) type-only blocks removed.
     Numbers -> NUM, strings -> STR; identifiers kept as-is. A file-specific barrier token replaces each removed
     boilerplate run, so that a match never spans it. raw=True only removes comments."""
+    text, fam = _script(text, fam)
     skip, inside = set(), False
     for i, l in enumerate([] if raw else text.split('\n'), 1):
         if inside or _BOILER.match(l):
@@ -377,8 +395,9 @@ _NAME = re.compile(r'[^\W\d][\w$]*')
 
 
 def names(text, fam):
-    """{name: count} outside comments. Names inside strings count: templates, routes and exports use them there."""
-    toks = [t for t, _ in lex(text, fam, raw=True)] if fam else [text]
+    """{name: count} outside comments. Names inside strings count: templates, routes and exports use them there.
+    In a page everything counts, for example onclick="save()"."""
+    toks = [t for t, _ in lex(text, fam, raw=True)] if fam and fam != 'html' else [text]
     return Counter(n for t in toks for n in _NAME.findall(t))
 
 
@@ -492,6 +511,7 @@ def _normal(params, body, fam):
 def bodies(text, fam, syms, minlen):
     """[(hash, first line, last line, name, kind, names used)] of the functions with at least minlen body tokens.
     Two functions with the same hash do the same thing: only parameter and local names may differ."""
+    text, fam = _script(text, fam)
     toks, lines, first = lex(text, fam, raw=True), text.splitlines(), {}
     for i, tok in enumerate(toks):
         first.setdefault(tok, i)

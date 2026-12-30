@@ -25,11 +25,12 @@ os.environ['NoDefaultCurrentDirectoryInExePath'] = '1'  # Windows: do not run a 
 os.environ['GIT_OPTIONAL_LOCKS'] = '0'   # a look at the changes must not get in the way of a commit
 
 VERSION = '1.0.0'
-SCHEMA = '4'
+SCHEMA = '5'
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_BYTES = 1_000_000
 SKIP_DIRS = {'node_modules', '.venv', 'venv', 'build', 'dist', '.git', 'target', 'bin', 'obj', '.lean-code',
-             '__pycache__', '.idea', '.vs', '.vscode', 'Library', 'Temp', '.godot', 'vendor', '.next', 'coverage'}
+             '__pycache__', '.idea', '.vs', '.vscode', 'Library', 'Temp', '.godot', 'vendor', '.next', 'coverage', 'htmlcov',
+             'playwright-report'}
 FIND_PER_GROUP, FIND_TOTAL, CHECK_TOTAL = 8, 25, 25
 HOOK_MAX_FILES = 5000
 HOOK_ROUNDS = 3                # the guard sends the agent back at most this often per turn
@@ -37,6 +38,8 @@ HOOK_ADVICE = {
     'TEST': 'The project\'s tests fail. Fix what your change broke; if it failed before, say so and finish:',
     'COPY': 'The project already has this code. If both do the same job, reuse it and delete yours; else leave it:',
     'UNUSED': 'Your change removed the last use of this. Delete it, unless code outside this repository calls it:',
+    'SETUP': 'I can run the tests after each change, but no command is set. Run this once, with the command that runs all '
+             'tests of this project. The user approves or declines it; if declined, finish:',
 }
 EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'   # git compares with it before the first commit
 HOOK_LINES = 12                # per kind of finding
@@ -604,13 +607,15 @@ def _run(root, command):
         return code, f.read()[-MAX_BYTES:].decode('utf-8', 'replace')
 
 
-def _usual_test(root):
-    """A suggestion for the user; it is never run by itself."""
+def _usual_test(root, changed):
+    """A suggestion for the agent, None without tests; it runs only after the user has approved it."""
+    if not any(is_test(p) and ex.family(p) for p in [*changed, *zsplit(git(root, 'ls-files', '-z'))]):
+        return None
     files = os.listdir(root)
     package = read_text(os.path.join(root, 'package.json'))[1] if 'package.json' in files else None
-    if re.search(r'"test"\s*:(?!.*no test specified)', package or ''):
+    if re.search(r'"scripts"\s*:\s*\{[^}]*"test"\s*:(?!.*no test specified)', package or ''):
         return 'npm test'
-    return next((command for end, command in _USUAL_TEST if any(f.endswith(end) for f in files)), '<your test command>')
+    return next((command for end, command in _USUAL_TEST if any(f.endswith(end) for f in files)), '<test command>')
 
 
 def _test(db, root, command):
@@ -627,11 +632,8 @@ def _test(db, root, command):
     return f'tests passed ({time.time() - t0:.0f} s)', []
 
 
-def _inspect(db, root, changed, base):
+def _inspect(db, root, changed, base, command):
     """({kind: lines}, one line for the user)"""
-    # a hook runs without a permission prompt: only a command that the user has put into .git/config runs, never something
-    # that came with the repository
-    command = (git(root, 'config', '--local', '--get', 'lean-code.test') or '').strip()
     # shortcut: no first index of a very large repository inside a hook; `lean.py index` once enables it
     if len(changed) > MASS_CHANGE or meta(db, 'head') is None and len(zsplit(git(root, 'ls-files', '-z'))) > HOOK_MAX_FILES:
         copies = dead = None
@@ -648,10 +650,9 @@ def _inspect(db, root, changed, base):
     line = f'lean-code: files {len(code)}, +{plus} -{minus} | {ran}'
     if copies is not None:
         line += f' | copies {len(copies)} | unused {len(dead)}'
-    if not command and not meta(db, 'hinted'):
-        line += f'\nTo run your tests after each change: git config lean-code.test "{_usual_test(root)}"'
-        set_meta(db, hinted='1')
-    return {'TEST': failed, 'COPY': copies or [], 'UNUSED': dead or []}, line
+    usual = None if command else _usual_test(root, changed)
+    setup = [f'git config lean-code.test "{usual}"'] if usual else []
+    return {'TEST': failed, 'COPY': copies or [], 'UNUSED': dead or [], 'SETUP': setup}, line
 
 
 def _key(kind, line):
@@ -673,9 +674,12 @@ def _check_turn(root, changed, base, again):
     """The agent hears only about new problems, the user gets one line. True if the agent has to go on.
     again: the agent has been sent back in this turn."""
     db = open_db(root)
-    state = hashlib.blake2b(repr(changed).encode(), digest_size=8).hexdigest()
+    # a hook runs without a permission prompt: only a command that the user has approved for .git/config runs, never
+    # something that came with the repository
+    command = (git(root, 'config', '--local', '--get', 'lean-code.test') or '').strip()
+    state = hashlib.blake2b(repr((changed, command)).encode(), digest_size=8).hexdigest()
     if state != meta(db, 'state'):
-        found, line = _inspect(db, root, sorted(changed), base)
+        found, line = _inspect(db, root, sorted(changed), base, command)
         keys = {_key(k, x) for k, xs in found.items() for x in xs}
         told = {x for x in json.loads(meta(db, 'told') or '[]') if x in keys or not x.startswith('TEST ')}
         new = {k: [x for x in xs if _key(k, x) not in told][:HOOK_LINES] for k, xs in found.items()}

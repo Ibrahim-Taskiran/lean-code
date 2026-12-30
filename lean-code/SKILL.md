@@ -10,8 +10,8 @@ description: Use when adding a function, class, component or feature to a codeba
   To search, run once for all needs: `python "<skill_dir>/scripts/lean.py" find "<3-5 name words>" ["<next need>"]`. It lists matching symbols with path and line.
 - Write the smallest change that fully works: no unused options or params, no single-use abstractions, no checks on internal callers, comments only for a non-obvious why.
 - Name a function verb + object in the project's own words (`parse_date`, not `process`), and give the same job the same name.
-- On data without a size limit, do not search or do I/O inside a loop: build a set or map first, or batch the call.
-- Short means less code, not less work: cover new logic with one small test next to the existing ones, and run only that.
+- The program still tells its user when a list is empty, input is wrong or a file is damaged, and never loses data.
+- Less code, not less work: cover new logic with one small test next to the others, or start the first one, and run only that.
 <!-- lean:rules-end -->
 
 ## Check (optional)
