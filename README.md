@@ -22,7 +22,7 @@ lean-code: files 3, +42 -10 | tests passed (8 s) | copies 0 | unused 0
 
 **Why, if there is [ponytail](https://github.com/DietrichGebert/ponytail)?** ponytail gives advice before the agent
 writes. lean-code gives proof when the agent is done. The rules alone are no reason to switch: the difference in code
-length is not certain (next section). You can also install both; that combination was not measured.
+length is not certain (next section). Installing both brought no advantage in four small new projects.
 
 ## Does it help?
 
@@ -40,7 +40,22 @@ So it gives **shorter code at about the same cost**. It is not proven to save to
 not certain. The two tasks that need the rule about loops were solved well without it. One model and one run per task is a
 small sample.
 
-**The guard** in these runs only looked for copies; it spoke in 2 of 18 and the agent left the code as it was. The tests
+**New projects.** Haiku 5.5 and Sonnet 5.6 built an expense tracker for the terminal and a to-do page from an empty folder,
+one run each. Sums of the two projects:
+
+| | no skill | lean-code | ponytail | both |
+|---|---|---|---|---|
+| Hidden checks passed, both models | 52/52 | 52/52 | 52/52 | 52/52 |
+| Code lines, Haiku | 439 | **307** | 337 | 338 |
+| Code lines, Sonnet | 323 | **251** | 270 | 298 |
+| Cost, Haiku | $0.0099 | $0.0081 | $0.0102 | $0.0095 |
+| Cost, Sonnet | $0.132 | $0.117 | $0.134 | $0.132 |
+
+lean-code was the shortest in all four comparisons. Its tokens went from -43% to +55% depending on the project, so a saving
+is not proven here either. Short has a price: it leaves out comforts that nobody asked for, for example a message for an
+empty list. It also wrote no tests here, although its rules ask for one. The guard had nothing to report.
+
+**The guard** in the first runs only looked for copies; it spoke in 2 of 18 and the agent left the code as it was. The tests
 and the search for unused functions are newer and have not been measured with an agent yet. What is known:
 
 - 28 of 105 benchmark sessions ended without a test run after the last edit. Of 66 results that were checked with the

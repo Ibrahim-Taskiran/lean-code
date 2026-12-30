@@ -99,6 +99,12 @@ class TestTokens(unittest.TestCase):
         self.assertEqual(ex.ident_tokens('user_id'), ['user', 'id'])
         self.assertEqual(ex.ident_tokens('get-user-ID'), ['get', 'user', 'id'])
 
+    def test_names_of_test_files(self):
+        for path in ('test.js', 'tests.py', 'lib/spec.rb', 'src/app.test.ts', 'tests/helper.py'):
+            self.assertTrue(lean.is_test(path), path)
+        for path in ('latest.js', 'src/contest.py', 'inspect.py', 'src/special.ts'):
+            self.assertFalse(lean.is_test(path), path)
+
     def test_regex_symbols(self):
         cs = 'public class Repo {\n  public async Task<User> GetUserById(int id) {\n    return Find(id);\n  }\n}\n'
         names = [n for _, _, n in ex._regex_symbols(cs, 'c')]

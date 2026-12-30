@@ -52,7 +52,7 @@ NAME_SHARE = 0.2               # share of names in a copied block; data tables a
 BODY_MIN = 20                  # tokens in a function body before SAME reports it
 _TEST_PATH = re.compile(
     r'(^|/)(?:[\w.-]*[-_.])?(?:tests?|specs?|e2e|fixtures?|testdata|testutils?|mocks?)/|(^|/)__(?:tests|mocks)__/|'
-    r'(^|/)[\w.-]*Tests?/|(^|/)(?:test_|conftest\.)|[-_.](?:test|spec|stories|e2e)\.|Tests?\.\w+$')
+    r'(^|/)[\w.-]*Tests?/|(^|/)(?:test_|conftest\.|(?:tests?|specs?)\.)|[-_.](?:test|spec|stories|e2e)\.|Tests?\.\w+$')
 
 DDL = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);

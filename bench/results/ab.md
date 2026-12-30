@@ -1,7 +1,7 @@
 # A/B measurement: does the skill help the agent?
 
 18 tasks (Python: mkdocs, TypeScript: bulletproof-react, Rust: hyperfine), 15 of them in round 1, each run once per arm in an isolated headless Claude Code session. Hidden tests decide pass or fail. Harness: `bench/ab.py`.
-**Round 3 measures the released version**; rounds 1 and 2 show how it got there.
+**Round 3 measures the released version**; rounds 1 and 2 show how it got there. Round 4 starts from an empty folder.
 Changes are geometric means of per-task ratios to the arm without the skill, with a bootstrap 95% interval.
 
 ## Round 1: skill v0.2 workflow with the fixed engine, Haiku 5.5
@@ -105,7 +105,79 @@ rounds 1 and 2 (same CLI version, not run at the same time).
 - The guard spoke in 2 of 18 runs, about table columns and loading code that the project repeats everywhere. The agent
   read both reports and left the code alone. So far there is no measured benefit; it costs nothing when silent.
 
+## Round 4: new projects from an empty folder, Haiku 5.5 and Sonnet 5.6
+
+Two projects, four setups, two models, one session each: 16 sessions. `both` = lean-code and ponytail together. The checks
+(14 for the expense tracker, 12 for the page in a headless browser) were written before the sessions and tried on own
+solutions and 13 broken variants. One was wrong all the same: it looked for the Delete button in the wrong place and failed
+in all four setups. It was corrected and all projects were checked again. Code lines are counted after prettier and black,
+without blank lines and tests.
+
+| Sum of both projects | off | plugin | ponytail | both |
+|---|---|---|---|---|
+| Hidden checks passed, Haiku and Sonnet | 52/52 | 52/52 | 52/52 | 52/52 |
+| Code lines, Haiku | 439 | 307 | 337 | 338 |
+| Code lines, Sonnet | 323 | 251 | 270 | 298 |
+| Test lines, Haiku / Sonnet | 0 / 0 | 0 / 0 | 0 / 62 | 0 / 76 |
+| Tokens, Haiku | 38.0k | 34.7k | 41.1k | 39.7k |
+| Tokens, Sonnet | 30.4k | 27.1k | 29.5k | 29.5k |
+| Cost, Haiku | $0.0099 | $0.0081 | $0.0102 | $0.0095 |
+| Cost, Sonnet | $0.132 | $0.117 | $0.134 | $0.132 |
+| Seconds, Haiku / Sonnet | 48 / 52 | 43 / 47 | 48 / 46 | 46 / 49 |
+
+| Change against `off`, mean [each of the four pairs] | plugin | ponytail | both |
+|---|---|---|---|
+| Code lines | **-28%** [-38, -26, -21, -27] | -22% [-34, -18, -16, -19] | -19% [-32, -22, -2, -19] |
+| Tokens | -8% [-43, -22, +6, +55] | +5% [-5, -24, +28, +33] | +4% [-9, -24, +28, +30] |
+
+Order of the pairs: tracker Haiku, tracker Sonnet, page Sonnet, page Haiku. A token that is read again from the cache counts
+as a tenth, like its price. Left out of tokens and cost: commands that the harness refused (4 in 3 sessions) and the cache
+that the first session of a group has to fill; both are in `ab-round4.jsonl`.
+
+- **Shortest code in all four pairs**, 6 to 10% shorter than ponytail. No setup broke anything, and the pages look alike.
+- **No saving of tokens is proven.** The skills saved on the tracker and cost more on the page, where `off` needs only two
+  or three calls and the rules are a larger share.
+- **Both together bring nothing**: longer code than lean-code alone in all four pairs.
+- What the short code leaves out: in both models the tracker of `plugin` says nothing for an empty list and insists on a
+  note. Haiku's version writes the file in place, Sonnet's ends in a traceback if the data file is damaged. `off` handled
+  all of this. These four points were looked at after the runs, so they are not part of the score.
+- The rules ask for one small test, but `plugin` wrote none in four new projects. ponytail wrote one in one of four.
+- The guard had nothing to say: no copies and no unused functions in any of the 16 projects. It does not see JavaScript
+  inside `index.html`.
+- Haiku tried `find` once in a folder without code, where it cannot help.
+
+<details><summary>The two prompts</summary>
+
+```text
+I want a small expense tracker that I can use in the terminal. Python, standard library only, in one file called expenses.py. It should work like this:
+
+python expenses.py add 45.50 food "milk and bread"
+python expenses.py list
+python expenses.py total
+
+- add: today's date by default, or --date 2026-12-01
+- list: one line per expense with id, date, category, amount and note, oldest date first
+- total: the sum of all expenses; with --category food only that category
+- if the amount is not a positive number, show a clear message and exit with code 1
+
+Keep the data in expenses.json in the folder where I run it.
+```
+
+```text
+Make me a simple to-do page that I can open by double-clicking index.html. Plain HTML, CSS and JavaScript, nothing to install.
+
+- I type a task and press Enter or click an "Add" button
+- every task has a checkbox and a "Delete" button
+- buttons "All", "Active" and "Done" filter the list
+- show how many tasks are left
+- the tasks are still there when I reload the page
+
+It should look clean and also work on my phone.
+```
+
+</details>
+
 ## Limits
 
-One run per task and arm, one model, well-known public repositories. Differences below about 15% cannot be seen.
+One run per task and arm, one model in rounds 1 to 3, well-known public repositories. Differences below about 15% cannot be seen.
 The permission rules of the harness refuse chained commands, which costs both arms turns (4.0 and 4.8 refusals per run).

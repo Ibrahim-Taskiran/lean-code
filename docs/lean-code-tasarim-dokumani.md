@@ -5,7 +5,7 @@
 
 | | |
 |---|---|
-| Sürüm | v1.0 (üç ölçüm turundan sonra) |
+| Sürüm | v1.0 (dört ölçüm turundan sonra) |
 | Kapsam | Her proje, her programlama dili |
 | Hedef araçlar | Claude Code, Codex, Antigravity (açık `SKILL.md` standardı) |
 | Bağımlılık | Python 3.10+ (stdlib). İsteğe bağlı: `universal-ctags` |
@@ -44,6 +44,12 @@
 | Yanlış alarm | ≤ %20 | `SAME` %17, `DUP` %8 | ✅ |
 | Toplam token | artmamalı | −%5 [−27, +24], maliyet %0 [−19, +23] | ✅ artmadı; tasarruf kanıtlı değil |
 | `find` isabeti | ≥ %80 | %60 | ❌ anlam değil kelime arıyor |
+
+**Sıfırdan proje (tur 4, Haiku ve Sonnet, 16 oturum):** dört kurulum da gizli testlerin hepsini geçti. Kod satırı skill'siz
+hâle göre lean-code −%28, ponytail −%22, ikisi birlikte −%19; lean-code dört karşılaştırmanın dördünde en kısaydı. Token farkı
+projeye göre −%43 ile +%55 arasında, tasarruf kanıtlı değil. İkisini birlikte kurmanın faydası görülmedi.
+Çıkan eksikler: boş projede test yazılmadı (0/4), boş liste mesajı gibi küçük kolaylıklar atlandı, bekçi `index.html` içindeki
+JavaScript'i görmüyor.
 
 **Çıkarılanlar:** `SIMILAR` (%74 yanlış alarm), `lizard` / CCN, karmaşıklık kapısı ve `references/` (hiç işe yaramadı),
 döngü denetimi (%73 yanlış alarm; yalnız kural satırı kaldı, etkisi kanıtlanmadı), `impact`.

@@ -44,6 +44,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `install --copy` refreshes an earlier copy.
 - `.tsx`, `.mts` and `.cts` files, arrow functions and exported constants are indexed.
 - Multi-line imports and a UTF-8 BOM no longer count as code; a copy never spans an import block.
+- `test.js`, `tests.py` and `spec.rb` count as test files, not only files in a test folder or with a prefix.
 
 ## [0.2.0] - 2026-12-02
 
