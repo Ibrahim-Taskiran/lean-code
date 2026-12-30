@@ -20,7 +20,7 @@ import extract as ex  # noqa: E402
 
 os.environ['NoDefaultCurrentDirectoryInExePath'] = '1'  # Windows: do not run a git.exe planted in the project
 
-VERSION = '0.2.0'
+VERSION = '1.0.0'
 SCHEMA = '4'
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_BYTES = 1_000_000

@@ -16,17 +16,17 @@ For **Claude Code** (plugin with guard), **Codex** and **Antigravity** (rules an
 18 tasks in three public repositories, Claude Haiku 5.5, hidden tests, one run per task. Change against no skill, with a
 95% interval:
 
-| | no skill | lean-code | ponytail 5.3.3 |
+| | no skill | lean-code 1.0 | ponytail 5.3.3 |
 |---|---|---|---|
-| Hidden tests passed | 17/18 | 18/18 | 18/18 |
-| Added code lines | 58.7 | 35.6, **-43% [-53, -31]** | 43.2, -32% [-40, -23] |
-| Existing helper reused | 6/12 | **11/12** | 7/12 |
-| Cost | $0.0136 | $0.0138, +16% [-5, +43] | $0.0109, **-11% [-26, +5]** |
+| Hidden tests passed | 17/18 | 17/18 | 18/18 |
+| Added code lines | 58.7 | 36.6, **-39% [-49, -29]** | 43.2, -32% [-40, -23] |
+| Existing helper reused | 6/12 | 9/12 | 7/12 |
+| Cost | $0.0136 | $0.0123, 0% [-19, +23] | $0.0109, -11% [-26, +5] |
 
-So it gives shorter code and more reuse, but it **does not save tokens**: the agent wrote tests in 17 of 18 tasks instead
-of 9. The test rule has been shortened since; that version is not measured yet. The rule about loops showed no effect: the
-two tasks that need it were solved well without it. One model and one run per task is a small
-sample. All numbers, misses and raw data: [A/B](bench/results/ab.md), [offline](bench/results/offline.md).
+So it gives **shorter code at about the same cost**. It is not proven to save tokens, and the differences to ponytail are
+not certain. No benefit was measured for two parts: the guard spoke in 2 of the 18 runs and the agent left the code as it
+was, and the two tasks that need the rule about loops were solved well without it. One model and one run per task is a
+small sample. All numbers, misses and raw data: [A/B](bench/results/ab.md), [offline](bench/results/offline.md).
 
 ## Install
 

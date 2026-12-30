@@ -5,7 +5,7 @@
 
 | | |
 |---|---|
-| Sürüm | v0.5 (iki ölçüm turundan sonra) |
+| Sürüm | v1.0 (üç ölçüm turundan sonra) |
 | Kapsam | Her proje, her programlama dili |
 | Hedef araçlar | Claude Code, Codex, Antigravity (açık `SKILL.md` standardı) |
 | Bağımlılık | Python 3.10+ (stdlib). İsteğe bağlı: `universal-ctags` |
@@ -22,15 +22,18 @@
 
 | Kriter (bölüm 8) | Hedef | Ölçülen | Sonuç |
 |---|---|---|---|
-| Eklenen kod satırı | −%20 | −%43 [−53, −31] | ✅ |
-| Var olanı yeniden kullanma | ≥ %80 | 11/12 | ✅ |
-| Doğruluk | hepsi | 18/18 | ✅ |
+| Eklenen kod satırı | −%20 | −%39 [−49, −29] | ✅ |
+| Var olanı yeniden kullanma | ≥ %80 | 9/12 (%75) | ❌ az farkla; skill'siz 6/12 |
+| Doğruluk | hepsi | 17/18 | ❌ `rs5`: yüzde iki basamaklı yazıldı, gizli test tek basamak bekliyor; skill'siz de 17/18 |
 | Yanlış alarm | ≤ %20 | `SAME` %17, `DUP` %8 | ✅ |
-| Toplam token | artmamalı | +%12 [−14, +48] | ❌ test kuralı kısaltıldı, yeniden ölçülmedi |
+| Toplam token | artmamalı | −%5 [−27, +24], maliyet %0 [−19, +23] | ✅ artmadı; tasarruf kanıtlı değil |
 | `find` isabeti | ≥ %80 | %60 | ❌ anlam değil kelime arıyor |
 
 **Çıkarılanlar:** `SIMILAR` (%74 yanlış alarm), `lizard` / CCN, karmaşıklık kapısı ve `references/` (hiç işe yaramadı),
 döngü denetimi (%73 yanlış alarm; yalnız kural satırı kaldı, etkisi kanıtlanmadı), `impact`.
+**Açık soru:** eklentide `find` 18 oturumun 7'sinde çağrıldı (kurallar `CLAUDE.md` içindeyken 18/18). Kuralların hook ile gelmesi
+ya da cümlenin yeri neden olabilir; sıradaki ölçümün konusu.
+**Kanıtlanmayan:** bekçinin ve döngü kuralının faydası.
 **Ayrı skill olacak:** mimari ve tasarım. Ayrıntılar: `bench/results/ab.md`, `bench/results/offline.md`.
 
 ---
@@ -567,6 +570,6 @@ Kriterleri sağlamayan kural veya adım **çıkarılır**. Skill, işe yaramayan
 | **v0.1** | `SKILL.md` + `install` (kural üretimi) + `index` / `find` (ctags + regex yedeği) + her araçta duman testi |
 | **v0.2** | `check`: SIMILAR + iki seviyeli winnowing klon tespiti + isteğe bağlı `lizard` |
 | ⛔ **Kapı** | **Bölüm 8 ölçümleri.** v0.1–v0.2 başarı kriterlerini sağlamıyorsa yeni özellik eklenmez; önce mevcut kurallar ve eşikler düzeltilir veya silinir. |
-| **v1.0** | Ölçümlerle doğrulanmış kural seti, paylaşılabilir paket. Koşul: son kural metni ölçülür ve maliyet skill'siz hâli geçmez |
+| **v1.0** | Ölçümlerle doğrulanmış kural seti, paylaşılabilir paket. Koşul: son kural metni ölçülür ve maliyet skill'siz hâli geçmez. **Sağlandı (2026-12-30): %0 [−19, +23]** |
 
 > tree-sitter, `impact` ve git hook ile indeks güncelleme plandan çıkarıldı: hiçbir ölçüm bunlara ihtiyaç göstermedi.

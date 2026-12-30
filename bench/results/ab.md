@@ -1,6 +1,7 @@
 # A/B measurement: does the skill help the agent?
 
 18 tasks (Python: mkdocs, TypeScript: bulletproof-react, Rust: hyperfine), 15 of them in round 1, each run once per arm in an isolated headless Claude Code session. Hidden tests decide pass or fail. Harness: `bench/ab.py`.
+**Round 3 measures the released version**; rounds 1 and 2 show how it got there.
 Changes are geometric means of per-task ratios to the arm without the skill, with a bootstrap 95% interval.
 
 ## Round 1: skill v0.2 workflow with the fixed engine, Haiku 5.5
@@ -75,7 +76,34 @@ expensive ones.
 | Loop rule | keep one line, **unproven** |
 | `SIMILAR` | removed, see `offline.md` |
 
-**The version with these changes has not been measured yet.**
+## Round 3: the released plugin, Haiku 5.5
+
+`plugin` = this repository loaded as a plugin, with the decisions above. 18 new runs; the other columns are the runs of
+rounds 1 and 2 (same CLI version, not run at the same time).
+
+| Metric (18 tasks) | off | plugin | find (round 2) | ponytail |
+|---|---|---|---|---|
+| Hidden tests passed | 17/18 | 17/18 | 18/18 | 18/18 |
+| Added code lines | 58.7 | 36.6, **-39% [-49, -29]** | 35.6 | 43.2 |
+| Existing helper reused | 6/12 | 9/12 | 11/12 | 7/12 |
+| Added test lines | 24.2 | 15.8 | 27.8 | 12.7 |
+| Tasks with test edits | 9 | 12 | 17 | 10 |
+| Cost | $0.0136 | $0.0123, **0% [-19, +23]** | $0.0138 | $0.0109 |
+| Total tokens | 463k | 375k, -5% [-27, +24] | 429k | 333k |
+| Output tokens | 9.1k | 8.5k, +1% [-20, +25] | 9.6k | 7.1k |
+| Turns | 20.7 | 17.8, -2% [-22, +24] | 21.1 | 16.8 |
+| Duplicate reports left (`check`) | 5 | 5 | 6 | 3 |
+
+- **The shorter test rule worked**: -66% [-83, -38] test lines and -14% [-27, 0] cost against `find` of round 2. The
+  skill now costs about the same as no skill. It still does not save tokens for certain.
+- Against ponytail: -11% [-23, +4] code lines and +12% [-5, +35] cost. Neither difference is certain.
+- **`find` ran in only 7 of 18 runs** (an 8th call was refused by the harness), in round 2 it was 18 of 18. Two things differ: the plugin prints the rules from a
+  SessionStart hook while round 2 had them in `CLAUDE.md`, and the search line is no longer an item of its own. We do not
+  know which one matters. Reuse was 3 of 5 with `find` and 6 of 7 without it, so its benefit is unproven.
+- The failed test is `rs5`: the program prints `-99.88%`, the hidden test accepts one decimal place, which the prompt does
+  not ask for. The existing helper would have given that format, but it was not reused. The test was left as it is.
+- The guard spoke in 2 of 18 runs, about table columns and loading code that the project repeats everywhere. The agent
+  read both reports and left the code alone. So far there is no measured benefit; it costs nothing when silent.
 
 ## Limits
 
