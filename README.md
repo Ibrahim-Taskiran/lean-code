@@ -38,6 +38,9 @@ python /path/to/lean-code/lean-code/scripts/lean.py install --link claude --user
 instead; run the same command again to refresh the copy.
 The index lives in `<project>/.lean-code/` and ignores itself in git.
 
+Known limitation: on Windows, the Codex sandbox could not start a Python installed under the user profile, so
+`find` and `check` did not run there and the agent fell back to a manual search. Antigravity ran both.
+
 ## Commands
 
 ```text

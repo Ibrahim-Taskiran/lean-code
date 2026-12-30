@@ -6,6 +6,7 @@ description: Use when adding a new function, class, helper, or feature to a code
 # Lean Code
 
 `LEAN` = `python "<skill_dir>/scripts/lean.py"` (quote the path; on Windows use `py` if `python` is missing).
+If it cannot run (no Python, sandbox), apply `references/checklist.md` instead of `find` and `check`.
 
 ## When to run what
 | Change | `find` (before) | `check` (after) |
@@ -47,7 +48,6 @@ When the table says so, run once at the end, before committing:
 - DUP / PATTERN are hints: extract only if both blocks mean the same thing and the 3+ rule holds; otherwise ignore.
 - CCN: split the function only if it is new or you changed most of it.
 - Fix only what it reports. Never rewrite whole files to "clean up".
-- If the script cannot run, apply `references/checklist.md` instead.
 
 ## Output
 Summarize the change in 1-3 sentences: what changed and why. Do not restate the diff line by line.
