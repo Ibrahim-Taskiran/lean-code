@@ -112,14 +112,6 @@ class TestTokens(unittest.TestCase):
         self.assertTrue(toks[4].startswith('\0'))
         self.assertIn('class', [t for t, _ in ex.lex('namespace A {\n  class B { }\n}\n', 'c')])
 
-    def test_same_job(self):
-        def same(a, b, is_type=False):
-            return lean._same_job(ex.ident_tokens(a), ex.ident_tokens(b), is_type)
-        self.assertTrue(same('formatDateString', 'format_date'))
-        self.assertTrue(same('dateFormat', 'format_date'))
-        self.assertFalse(same('create_catalog_item', 'delete_catalog_item'))
-        self.assertFalse(same('CreateItemRequest', 'CreateItemResponse', True))
-
 
 class TestGit(Base):
     def test_find(self):

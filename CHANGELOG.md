@@ -13,8 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- `SIMILAR` needs the same leading verb (and head noun for types), and skips framework conventions
-  (a name used in 5+ files) and generated files.
+- `SIMILAR` reports only identical names (ignoring case and separators), and skips single-word names, names
+  defined in 3+ other files and generated files. Related names were false alarms on unseen repositories.
 - `DUP` reports exact copies from 50 tokens (was 39).
 
 ### Fixed

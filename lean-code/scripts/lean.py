@@ -33,8 +33,7 @@ K = W = 20
 EXACT_MIN = 50
 STRUCT_MIN = 78                # renamed copies and multi-file patterns
 PATTERN_FILES = 5
-TYPE_KINDS = {'class', 'struct', 'interface', 'trait', 'enum', 'record', 'object', 'module'}
-SIMILAR_RATIO = 0.65           # 2 of 3 name words
+CONVENTION_FILES = 3           # a name defined in this many other files is a convention, not a duplicate
 COMMON_NAMES = set('main init run start stop setup teardown update render constructor tostring equals hashcode '
                    'dispose close open get set reset clear build create handle execute apply call new default '
                    'configure awake ready process physicsprocess onenable ondisable ondestroy fixedupdate '
@@ -299,41 +298,23 @@ def _hits(changed, a, b):
     return changed is None or any(a <= x <= b for x in changed)
 
 
-def _same_job(a, b, is_type):
-    """Do two names (token lists) suggest the same job? The leading verb must agree (create_x / delete_x do not);
-    for types also the head noun (XRequest / XResponse do not)."""
-    sa, sb = set(a), set(b)
-    shared = len(sa & sb)
-    return shared >= 2 and shared / max(len(sa), len(sb)) >= SIMILAR_RATIO and \
-        (sa == sb or a[0] == b[0] and (not is_type or a[-1] == b[-1]))
-
-
 def _similar(db, path, new_syms, seen):
+    """New symbols whose name already exists elsewhere. Only identical names (ignoring case and separators): related
+    names were 25 of 25 false alarms on unseen repositories, see bench/results/offline.md."""
     out = []
-    for name, line, kind in new_syms:
+    for name, line in new_syms:
         nt = ex.ident_tokens(name)
         joined = ''.join(nt)
-        if not nt or name.startswith('__') or is_test(path) or joined in COMMON_NAMES:
+        if len(nt) < 2 or name.startswith('__') or is_test(path) or joined in COMMON_NAMES:
             continue
-        cands = {}
-        for t in set(nt):
-            cands.update(_lookup(db, t, name_only=True))
-        if not cands:
-            continue
-        ph = ','.join('?' * len(cands))
-        nfiles = db.execute('SELECT COUNT(DISTINCT path) FROM symbols WHERE name=?', (name,)).fetchone()[0]
-        if nfiles >= PATTERN_FILES:
-            continue   # a framework convention (HandleAsync, AddRoute); real copies still show up as DUP / PATTERN
-        scored = []
-        for p2, l2, n2 in db.execute(f'SELECT path, line, name FROM symbols WHERE id IN ({ph}) AND path != ?',
-                                     [*cands, path]):
-            if is_test(p2) or ex.is_generated(p2):
-                continue
-            t2 = ex.ident_tokens(n2)
-            same = ''.join(t2) == joined
-            if (same and len(joined) >= 5) or _same_job(nt, t2, kind in TYPE_KINDS):
-                scored.append((not same, -len(set(nt) & set(t2)), p2, l2, n2))
-        for _, _, p2, l2, n2 in sorted(scored)[:2]:
+        cands = _lookup(db, nt[0], name_only=True)
+        rows = db.execute(f"SELECT path, line, name FROM symbols WHERE id IN ({','.join('?' * len(cands))}) "
+                          'AND path != ? ORDER BY path, line', [*cands, path])
+        same = [r for r in rows if ''.join(ex.ident_tokens(r[2])) == joined and not is_test(r[0])
+                and not ex.is_generated(r[0])]
+        if len({r[0] for r in same}) >= CONVENTION_FILES:
+            continue   # a framework hook or handler name; real copies still show up as DUP / PATTERN
+        for p2, l2, n2 in same[:2]:
             key = frozenset([(path, name), (p2, n2)])
             if key not in seen:
                 seen.add(key)
@@ -462,14 +443,14 @@ def cmd_check(a):
         changed_by_path[p] = changed
         base = git(root, 'show', f'HEAD:{p}') if in_git and changed is not None else None
         new = []
-        for name, line, kind in db.execute('SELECT name, line, kind FROM symbols WHERE path=? ORDER BY line', (p,)):
+        for name, line in db.execute('SELECT name, line FROM symbols WHERE path=? ORDER BY line', (p,)):
             if in_git:
                 is_new = (changed is None or line in changed) and \
                          (base is None or not re.search(r'\b%s\b' % re.escape(name), base))
             else:
                 is_new = name not in before[p]
             if is_new:
-                new.append((name, line, kind))
+                new.append((name, line))
         sim += _similar(db, p, new, seen)
         dup += _dups(db, root, p, text, changed)
     out = sim + dup + _lizard(db, root, paths, changed_by_path)

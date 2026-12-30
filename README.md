@@ -74,7 +74,7 @@ No output from `check` means no problems.
   and structural (identifiers renamed, >= 78 tokens). Each fingerprint hit is extended token by token, so
   lengths are exact. Imports, type-only blocks, generated files and tests are ignored. Fingerprints shared by
   5+ files are a pattern: short ones are ignored, long ones are reported once as `PATTERN`.
-- **check / SIMILAR**: new symbols (defined on changed lines, absent from `HEAD`) are matched by name tokens.
+- **check / SIMILAR**: new symbols (defined on changed lines, absent from `HEAD`) whose name exists in another file.
 
 ## Tests
 

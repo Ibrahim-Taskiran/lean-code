@@ -27,7 +27,7 @@ FAMILY = {ext: fam for fam, exts in _EXTS.items() for ext in exts.split()}
 NO_BRACES = {'py', 'rb', 'lua', 'gd', 'sh'}
 
 _GENERATED = re.compile(
-    r'(\.g\.cs|\.designer\.cs|\.d\.ts|\.min\.js|\.pb\.go|_pb2\.py|\.generated\.\w+)$|(^|/)migrations?/', re.I)
+    r'(\.g\.cs|\.designer\.cs|\.d\.ts|\.min\.js|\.pb\.go|_pb2\.py|\.generated\.\w+)$|(^|/)(?:migrations?|generated)/', re.I)
 
 
 def family(path):
@@ -229,13 +229,13 @@ def symbols(root, texts):
             raw, src = _regex_symbols(text, fam), 'regex'
         elif fam == 'js':   # ctags calls `const f = () => ...` a constant, like any other value
             raw = raw + [s for s in _regex_symbols(text, fam) if s[1] == 'const']
-        if fam == 'c':      # ctags reports calls in C# top-level statements as methods: `builder.Services.AddX`
-            raw = [s for s in raw if '.' not in s[2]]
         lines = text.splitlines()
         syms, seen = [], set()
         for line, kind, name in raw:
             if (line, name) in seen or not 0 < line <= len(lines):
                 continue
+            if fam == 'c' and ('.' in name or lines[line - 1].lstrip().startswith('.')):
+                continue   # ctags reports calls in C# top-level statements as methods: `builder.Services.AddX(...)`
             seen.add((line, name))
             syms.append((line, kind, name, _signature(lines[line - 1], name), src, _doc(lines, line - 1)))
         out[path] = syms
