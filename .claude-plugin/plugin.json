@@ -1,12 +1,12 @@
 {
   "name": "lean-code",
   "version": "1.0.0",
-  "description": "Shorter AI-written code that reuses your project: a few rules and a project search before writing, and a silent guard that speaks only when new code repeats existing code.",
+  "description": "Shorter AI-written code that reuses your project: a few rules and a project search before writing. When the agent is done, a guard runs your tests and looks for copies and unused functions, without spending tokens on clean changes.",
   "author": {
     "name": "Ibrahim Taskiran"
   },
   "homepage": "https://github.com/Ibrahim-Taskiran/lean-code",
   "repository": "https://github.com/Ibrahim-Taskiran/lean-code",
   "license": "MIT",
-  "keywords": ["code-reuse", "duplication", "tokens", "hooks", "lint"]
+  "keywords": ["code-reuse", "duplication", "dead-code", "tests", "tokens", "hooks"]
 }

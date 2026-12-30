@@ -67,6 +67,63 @@ batched. Without knowing how large the data is, the text of the code is not enou
 Lists of literals (countries, translations, test data) look like copied code. A block now needs at least 20% names, not
 literals or punctuation. All 86 true `DUP` labels are still reported.
 
+## The guard
+
+### `UNUSED`: a function that lost its last use
+
+Every commit of a public repository was replayed; the later history is the judge. Right = the function was deleted later or
+is still unused at the end. The rules were written with these repositories in view, so this is a `dev` result.
+
+| Repositories | Commits with code | written with AI |
+|---|---|---|
+| peteromallet/desloppify (3a7735d), karakeep-app/karakeep (641b3e5), gastownhall/beads (5cd5671), kenn-io/msgvault (05a119e), kenn-io/roborev (8774094), DietrichGebert/ponytail (c018488), anthropics/claude-code-action (b470360), anthropics/claude-agent-sdk-python (6194733) | 1954 | 724 |
+
+| Report | Number | Right |
+|---|---|---|
+| nobody uses it | 14 | 13 |
+| only tests use it | 16 | 15 |
+| **total** | **30** | **28 (93%)** |
+
+- 18 of the 724 AI commits (2.5%) would have got a report. Commits with more than 60 files were left out (47).
+- The shipped code was then run on real checkouts of 168 of these commits: it reported all 30 and nothing else.
+
+### How often it speaks about copies
+
+In 38 of 620 AI commits of the same repositories (6.1%), in 5 of them with `SAME`.
+
+### Tests at the end of a session
+
+From the logs and results of the [A/B rounds](ab.md):
+
+- 28 of 105 sessions ended without a test run after the last edit. In 13 of the 28 the permission settings had refused a
+  test command.
+- 66 finished results were checked again with the project's own tests: 3 were broken. One did not compile, one failed the
+  test it had added (both with an older lean-code), one made an existing test too slow (ponytail).
+
+### Speed
+
+karakeep, 2761 files, 1332 of them code, one run each. The time of the project's tests comes on top.
+
+| Changed files | none | 1 | 10 | 30 | first time (index) |
+|---|---|---|---|---|---|
+| Seconds | 0.2 | 0.5 | 2.0 | 4.9 | 9.8 |
+
+### End to end
+
+Claude Code 2.1.358 and Codex 0.174.0 on Windows with the plugin and a fake model on the same computer. The agent got the
+rules, a failing test and a copy; after the correction the guard was quiet. The line for the user was in no request to the
+model. Codex runs hooks in PowerShell there, so the command for Windows has to work in PowerShell and in cmd.
+
+### Tried and left out
+
+| Idea | Result |
+|---|---|
+| A hint by name while the agent writes | named the right helper in 2 of 22 missed cases |
+| A twin of the changed function that did not get the change | 24 reports, 4 of the twins got it later |
+| Files that usually change together | 5.2% of the commits, mostly in one repository |
+| New functions that nobody uses | reports functions the user had asked for |
+| Saving tokens because the agent need not run tests | 3-5% at best |
+
 ## Speed (v0.2, median of 5, new process)
 
 | Repository | Symbols | First index | `find`, no change | `check`, 1 file |

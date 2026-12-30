@@ -3,13 +3,26 @@
 AI writes short, fast code that fits your project and does not repeat it. When the agent is done, a guard checks the
 result without spending tokens.
 
-For **Claude Code** (plugin with guard), **Codex** and **Antigravity** (rules and commands). Works with any language.
+For **Claude Code** and **Codex** (plugin with guard) and **Antigravity** (rules and commands). Works with any language.
 
 1. **Rules** (five lines, always loaded): search the project first, write the smallest change, name things in the
    project's words, no search or I/O inside a loop over unbounded data, one small test.
 2. **`find`**: one command that answers "does this already exist?" with paths and lines instead of file contents.
-3. **Guard** (Claude Code): runs when the agent stops. Silent if the changes are clean, so it costs 0 tokens. It speaks
-   once when a new function does exactly what an existing one does, or when a block is copied from another file.
+3. **Guard** (Claude Code, Codex): runs when the agent stops and checks the files that changed:
+   - **Tests**: it runs your test command. If a test fails, only the lines of the failure go to the agent.
+   - **Copies**: a new function does exactly what an existing one does, or a block is copied from another file.
+   - **Unused**: the change removed the last use of a function, but the function is still there.
+
+The agent hears about each problem once, and nothing at all if the change is clean, so that costs 0 tokens. You get one
+line after each change to the code. The model does not see it:
+
+```text
+lean-code: files 3, +42 -10 | tests passed (8 s) | copies 0 | unused 0
+```
+
+**Why, if there is [ponytail](https://github.com/DietrichGebert/ponytail)?** ponytail gives advice before the agent
+writes. lean-code gives proof when the agent is done. The rules alone are no reason to switch: the difference in code
+length is not certain (next section). You can also install both; that combination was not measured.
 
 ## Does it help?
 
@@ -24,9 +37,18 @@ For **Claude Code** (plugin with guard), **Codex** and **Antigravity** (rules an
 | Cost | $0.0136 | $0.0123, 0% [-19, +23] | $0.0109, -11% [-26, +5] |
 
 So it gives **shorter code at about the same cost**. It is not proven to save tokens, and the differences to ponytail are
-not certain. No benefit was measured for two parts: the guard spoke in 2 of the 18 runs and the agent left the code as it
-was, and the two tasks that need the rule about loops were solved well without it. One model and one run per task is a
-small sample. All numbers, misses and raw data: [A/B](bench/results/ab.md), [offline](bench/results/offline.md).
+not certain. The two tasks that need the rule about loops were solved well without it. One model and one run per task is a
+small sample.
+
+**The guard** in these runs only looked for copies; it spoke in 2 of 18 and the agent left the code as it was. The tests
+and the search for unused functions are newer and have not been measured with an agent yet. What is known:
+
+- 28 of 105 benchmark sessions ended without a test run after the last edit. Of 66 results that were checked with the
+  project's own tests, 3 were broken.
+- In 1954 commits of eight public repositories it calls 30 functions unused; 28 of them were never used again. In commits
+  written with AI it would have spoken about unused functions in 2.5% and about copies in 6%.
+
+All numbers, misses and raw data: [A/B](bench/results/ab.md), [offline](bench/results/offline.md).
 
 ## Install
 
@@ -40,12 +62,31 @@ exact; without it a regex fallback covers about 20 languages.
 /plugin install lean-code@lean-code
 ```
 
-**Codex, Antigravity, or Claude Code without the plugin**
+**Codex**
+
+```sh
+codex plugin marketplace add Ibrahim-Taskiran/lean-code
+codex plugin add lean-code@lean-code
+```
+
+Then open `/hooks` in Codex and trust the two hooks, also after an update. Without that Codex does not run them.
+
+**Turn on the tests** (once per project; until then the guard only looks for copies and unused functions)
+
+```sh
+git config lean-code.test "npm test"
+```
+
+The guard runs without a permission prompt. So it runs only this command, which you set yourself in `.git/config`; a cloned
+repository cannot bring its own. Tests that take more than 120 seconds are stopped and stay off until you set another
+command, for example one that runs only the fast tests.
+
+**Antigravity, or any of the three without the plugin**
 
 ```sh
 git clone https://github.com/Ibrahim-Taskiran/lean-code
 cd your-project
-python /path/to/lean-code/lean-code/scripts/lean.py install --link codex   # or claude, antigravity
+python /path/to/lean-code/lean-code/scripts/lean.py install --link antigravity   # or claude, codex
 ```
 
 This places the skill folder as a symlink (Windows: junction) and writes the rules into `AGENTS.md` / `CLAUDE.md`.
@@ -55,7 +96,7 @@ project's files alone.
 To add the guard to Claude Code without the plugin, put this in `.claude/settings.json`:
 
 ```json
-{ "hooks": { "Stop": [ { "hooks": [ { "type": "command", "timeout": 60,
+{ "hooks": { "Stop": [ { "hooks": [ { "type": "command", "timeout": 180,
   "command": "python \"$CLAUDE_PROJECT_DIR/.claude/skills/lean-code/scripts/lean.py\" hook" } ] } ] } }
 ```
 
@@ -76,6 +117,7 @@ src/utils/date.py:42 parse_date(text: str, fmt: str = ISO) -> date
 SAME     sumLines (src/new.ts:1) = totalOrders (src/api/orders.ts:2)
 DUP      src/api/orders.ts:88-101 ≈ src/api/invoices.ts:40-53 (56 tokens, exact)
 PATTERN  src/api/x.ts:10-30 ≈ 7 files (95 tokens, exact)
+UNUSED   formatTotal (src/utils/money.ts:14), only tests use it
 ```
 
 ## How it works
@@ -88,11 +130,20 @@ PATTERN  src/api/x.ts:10-30 ≈ 7 files (95 tokens, exact)
 - **DUP / PATTERN**: winnowing fingerprints (k=20, w=20), extended token by token. Exact copies from 50 tokens, renamed
   copies from 78. Imports, types, data tables, generated files and tests are ignored. `DUP` had 8% false alarms.
 
+- **UNUSED**: a name that the change removed somewhere and that is now nowhere else in the project outside comments and
+  tests. Text and templates count as a use.
+- **Guard**: a hook at the end of a turn. It checks what changed since its last check, also if the agent has committed it.
+  In a project with 1300 code files it takes 0.2 s without changes, 0.5 s for one file, 2 s for ten, 10 s the first time.
+
 ## Limits
 
 - On Windows, the Codex sandbox could not start a Python installed under the user profile, so `find` and `check` did not
   run there.
-- The guard skips the first index of repositories with more than 5000 files. Run `lean.py index` once to enable it.
+- In repositories with more than 5000 files the guard only runs the tests. Run `lean.py index` once to enable the rest.
+  It also only runs the tests if more than 60 files changed.
+- `UNUSED` compares names. A function that only a framework calls can be reported although it is needed.
+- Codex on Windows needs the `py` launcher for the guard. `codex exec` does not show the line for the user.
+- Two agents that work in the same folder at the same time hear about each other's changes.
 - Copies between classes under the same method name are only found from 50 tokens.
 
 ## Development

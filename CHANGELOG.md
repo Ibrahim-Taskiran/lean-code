@@ -10,10 +10,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `SAME`: `check` reports a new function whose body equals an existing one, also with other names.
-- Guard: a silent Stop hook (`lean.py hook`) that speaks once per new finding. The plugin installs it.
-- The plugin prints the rules at session start (`lean.py rules`), unless `AGENTS.md` or `CLAUDE.md` has them.
+- `UNUSED`: `check` reports functions whose last use the change removed.
+- Guard: a Stop hook (`lean.py hook`) for Claude Code and Codex that checks what changed since its last check, also when
+  the agent has committed it. The agent hears about each new problem once, the user gets one line.
+  - It runs the tests with the command from `git config lean-code.test`; off until the user sets it.
+  - It looks for copies (`SAME`, exact `DUP`) and for unused functions.
+- The plugin gives the agent the rules at session start, unless `AGENTS.md` or `CLAUDE.md` has them.
 - Rules for naming and for work inside loops; the rules block names the `find` command.
-- Claude Code plugin and marketplace manifests; CI on Linux, Windows and macOS.
+- Plugin and marketplace manifests for Claude Code, also read by Codex; CI on Linux, Windows and macOS.
 - Accented identifiers are folded (`günlükRapor` matches "gunluk rapor").
 - Offline benchmark (`bench/offline.py`) and A/B harness (`bench/ab.py`) with their results.
 

@@ -18,7 +18,23 @@
 
 **Temel fikir:** Yapay zekâ projene uyan, kısa, tekrarsız ve hızlı kod yazar; iş bitince bekçi token harcamadan kontrol eder.
 
-Ürün iki parçadır: en çok beş maddelik **kurallar** (içinde `find` komutu) ve **bekçi** (Stop hook, temizse sessiz).
+Ürün iki parçadır: en çok beş maddelik **kurallar** (içinde `find` komutu) ve **bekçi** (Stop hook; Claude Code ve Codex).
+
+**Bekçi** iş bitince yalnız son kontrolden beri değişen dosyalara bakar. Ajanın kendi commit ettiği iş de buna girer.
+
+| Parça | Ne yapar | Kanıt |
+|---|---|---|
+| Test | Kullanıcının verdiği komutu çalıştırır; ajana yalnız hata satırları gider | 105 oturumun 28'i son değişiklikten sonra test etmeden bitti |
+| Kopya | `SAME` ve başka dosyadan birebir `DUP` | AI commit'lerinin %6'sında konuşur |
+| Ölü fonksiyon | `UNUSED`: değişiklik son kullanımı sildi, fonksiyon kaldı | 30 bulgunun 28'i doğru |
+| Özet | Kullanıcıya tek satır; modele gitmez | sahte modelle uçtan uca denendi |
+
+- Ajan her sorunu bir kez duyar, bir turda en çok üç kez geri gönderilir. Temizse 0 token.
+- Hook izin sormadan çalışır. Bu yüzden test komutu yalnız `.git/config` içinden okunur (`git config lean-code.test "npm test"`);
+  klonlanan bir repo kendi komutunu getiremez.
+- Test 120 saniyeyi geçerse durdurulur ve komut değişene kadar kapalı kalır.
+
+**ponytail varken neden lean-code?** ponytail yazmadan önce öğüt verir. lean-code iş bitince kanıt verir.
 
 | Kriter (bölüm 8) | Hedef | Ölçülen | Sonuç |
 |---|---|---|---|
@@ -33,7 +49,9 @@
 döngü denetimi (%73 yanlış alarm; yalnız kural satırı kaldı, etkisi kanıtlanmadı), `impact`.
 **Açık soru:** eklentide `find` 18 oturumun 7'sinde çağrıldı (kurallar `CLAUDE.md` içindeyken 18/18). Kuralların hook ile gelmesi
 ya da cümlenin yeri neden olabilir; sıradaki ölçümün konusu.
-**Kanıtlanmayan:** bekçinin ve döngü kuralının faydası.
+**Bekçide denenip bırakılanlar:** yazarken isimle ipucu (22 kaçan durumun 2'sinde doğru), unutulan ikiz fonksiyon (24 bulgu, 4
+doğru), birlikte değişen dosyalar, yeni ama kullanılmayan fonksiyon (istenen fonksiyonu da raporlar).
+**Kanıtlanmayan:** döngü kuralının faydası ve yeni bekçinin gerçek oturumdaki faydası (yalnız geçmiş commit'lerde ölçüldü).
 **Ayrı skill olacak:** mimari ve tasarım. Ayrıntılar: `bench/results/ab.md`, `bench/results/offline.md`.
 
 ---

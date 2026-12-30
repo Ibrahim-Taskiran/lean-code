@@ -14,7 +14,8 @@ description: Use when adding a function, class, component or feature to a codeba
 - Short means less code, not less work: cover new logic with one small test next to the existing ones, and run only that.
 <!-- lean:rules-end -->
 
-## Duplicate check (optional)
+## Check (optional)
 `python "<skill_dir>/scripts/lean.py" check` (Windows: `py` if `python` is missing) looks at the uncommitted changes and prints only problems:
 - `SAME`: a new function does exactly what an existing one does. Use the existing one and delete yours.
 - `DUP` / `PATTERN`: a copied block. Extract it only if both copies mean the same thing and it repeats 3+ times.
+- `UNUSED`: your change removed the last use of a function. Delete it, unless code outside this repository calls it.
