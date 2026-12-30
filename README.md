@@ -17,6 +17,15 @@ Python 3.10+ (stdlib only). Optional: [universal-ctags](https://github.com/unive
 
 ## Install
 
+Claude Code, as a plugin:
+
+```text
+/plugin marketplace add Ibrahim-Taskiran/lean-code
+/plugin install lean-code@lean-code
+```
+
+Any tool, from a clone:
+
 ```sh
 git clone https://github.com/Ibrahim-Taskiran/lean-code
 cd your-project
@@ -25,7 +34,8 @@ python /path/to/lean-code/lean-code/scripts/lean.py install --link claude --user
 ```
 
 `install` writes a 3-line rules block (generated from `SKILL.md`) into `AGENTS.md` / `CLAUDE.md`, and with
-`--link claude|codex|antigravity` places the skill folder as a symlink (Windows: junction, else `--copy`).
+`--link claude|codex|antigravity` places the skill folder as a symlink (Windows: junction). `--copy` copies it
+instead; run the same command again to refresh the copy.
 The index lives in `<project>/.lean-code/` and ignores itself in git.
 
 ## Commands
