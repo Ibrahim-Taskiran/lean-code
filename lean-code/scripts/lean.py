@@ -18,8 +18,10 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extract as ex  # noqa: E402
 
+os.environ['NoDefaultCurrentDirectoryInExePath'] = '1'  # Windows: do not run a git.exe planted in the project
+
 VERSION = '0.2.0'
-SCHEMA = '1'
+SCHEMA = '2'
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_BYTES = 1_000_000
 SKIP_DIRS = {'node_modules', '.venv', 'venv', 'build', 'dist', '.git', 'target', 'bin', 'obj', '.lean-code',
@@ -152,7 +154,7 @@ def _candidates(db, root, have_files):
 
 
 def _skipped(path):
-    return any(p in SKIP_DIRS for p in path.split('/')[:-1])
+    return 'skills/lean-code/' in path or any(p in SKIP_DIRS for p in path.split('/')[:-1])
 
 
 def index(db, root):
@@ -220,7 +222,7 @@ def index(db, root):
 
 
 def cmd_index(a):
-    root = a.root or find_root(os.getcwd())
+    root = find_root(a.root or os.getcwd())
     db = open_db(root)
     n, secs = index(db, root)
     s, f = db.execute('SELECT COUNT(*), COUNT(DISTINCT path) FROM symbols').fetchone()
@@ -258,7 +260,7 @@ def search(db, query, limit):
 
 
 def cmd_find(a):
-    root = a.root or find_root(os.getcwd())
+    root = find_root(a.root or os.getcwd())
     db = open_db(root)
     n, secs = index(db, root)
     if secs > 1:
@@ -389,15 +391,16 @@ def _dups(db, root, path, text, changed):
 def _lizard(db, root, paths, changed_by_path):
     if importlib.util.find_spec('lizard'):
         cmd = [sys.executable, '-m', 'lizard']
-    elif shutil.which('lizard'):
-        cmd = [shutil.which('lizard')]
+    elif ex.which('lizard'):
+        cmd = [ex.which('lizard')]
     else:
         if meta(db, 'noted_lizard') is None:
             set_meta(db, noted_lizard='1')
             return ['note: lizard not found, CCN skipped (pip install lizard)']
         return []
     try:
-        r = subprocess.run([*cmd, '-C', '10', '-L', '60', '-a', '5', '-w', *paths], cwd=root,
+        # not cwd=root: `python -m` would import the project's own lizard.py, token.py, ...
+        r = subprocess.run([*cmd, '-C', '10', '-L', '60', '-a', '5', '-w', *(os.path.join(root, p) for p in paths)], cwd=SKILL_DIR,
                            capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
     except (OSError, subprocess.SubprocessError):
         return ['note: lizard failed, CCN skipped']
@@ -406,7 +409,7 @@ def _lizard(db, root, paths, changed_by_path):
     for m in map(rx.match, r.stdout.splitlines()):
         if not m:
             continue
-        p, line, name, ccn, params, length = rel(root, os.path.join(root, m[1])), int(m[2]), m[3], int(m[5]), int(m[6]), int(m[7])
+        p, line, name, ccn, params, length = rel(root, m[1]), int(m[2]), m[3], int(m[5]), int(m[6]), int(m[7])
         if not _hits(changed_by_path.get(p), line, line + length - 1):
             continue
         bad = [f'ccn={ccn} (limit 10)'] * (ccn > 10) + [f'len={length} (limit 60)'] * (length > 60) + \
@@ -416,17 +419,22 @@ def _lizard(db, root, paths, changed_by_path):
 
 
 def cmd_check(a):
-    root = a.root or find_root(os.getcwd())
+    root = find_root(a.root or os.getcwd())
     db = open_db(root)
     in_git = is_git(root)
     if a.files:
-        paths = [rel(root, f) for f in a.files]
+        # agents pass paths relative to the cwd or to the root
+        paths = [rel(root, f if os.path.exists(f) else os.path.join(root, f)) for f in a.files]
+        for p in paths:
+            if p.startswith('../') or not os.path.isfile(os.path.join(root, p)):
+                print(f'note: {p} is not a file in this project, skipped')
     elif in_git:
         paths = [e[3:] for e in zsplit(git(root, 'status', '--porcelain', '-z', '--untracked-files=all', '--no-renames'))]
     else:
         print('check: pass the changed files (not a git repo)')
         return 2
-    paths = sorted({p for p in paths if ex.family(p) and os.path.isfile(os.path.join(root, p))})
+    paths = sorted({p for p in paths if ex.family(p) and not p.startswith('../') and not _skipped(p)
+                    and os.path.isfile(os.path.join(root, p))})
     if not paths:
         return 0
     before = {p: {n for (n,) in db.execute('SELECT name FROM symbols WHERE path=?', (p,))} for p in paths}
@@ -473,7 +481,9 @@ def _place(src, dest, copy):
     if os.path.lexists(dest):
         if os.path.realpath(dest) == os.path.realpath(src):
             return f'{dest}: already linked'
-        return f'{dest}: exists, left unchanged'
+        is_link = os.path.realpath(dest) != os.path.join(os.path.realpath(os.path.dirname(dest)), os.path.basename(dest))
+        if not copy or is_link or not os.path.isfile(os.path.join(dest, 'scripts', 'lean.py')):
+            return f'{dest}: exists, left unchanged (--copy refreshes an earlier copy)'
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     if not copy:
         try:
@@ -483,8 +493,8 @@ def _place(src, dest, copy):
             if os.name == 'nt' and subprocess.run(['cmd', '/c', 'mklink', '/J', dest, src],
                                                   capture_output=True).returncode == 0:
                 return f'{dest}: junction'
-    shutil.copytree(src, dest, ignore=shutil.ignore_patterns('__pycache__'))
-    return f'{dest}: copied (re-run install after updating the skill)'
+    shutil.copytree(src, dest, ignore=shutil.ignore_patterns('__pycache__'), dirs_exist_ok=True)
+    return f'{dest}: copied (re-run with --copy after updating the skill)'
 
 
 def cmd_install(a):
@@ -522,7 +532,7 @@ def cmd_install(a):
             continue
         print(_place(SKILL_DIR, os.path.join(base, 'lean-code'), a.copy))
     ts = importlib.util.find_spec('tree_sitter') is not None
-    lz = importlib.util.find_spec('lizard') is not None or shutil.which('lizard') is not None
+    lz = importlib.util.find_spec('lizard') is not None or ex.which('lizard') is not None
     print(f"tools: ctags={'yes' if ex.ctags_path() else 'no'} lizard={'yes' if lz else 'no'} "
           f"tree-sitter={'yes' if ts else 'no'}")
     return 0

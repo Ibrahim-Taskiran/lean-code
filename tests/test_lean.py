@@ -1,6 +1,7 @@
 """End-to-end tests for lean.py. Run: python -m unittest discover -s tests"""
 import contextlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -88,6 +89,7 @@ class Base(unittest.TestCase):
 class TestTokens(unittest.TestCase):
     def test_ident_tokens(self):
         self.assertEqual(ex.ident_tokens('parseDateString'), ['parse', 'date', 'string'])
+        self.assertEqual(ex.ident_tokens('günlükRapor sayısı'), ['gunluk', 'rapor', 'sayisi'])
         self.assertEqual(ex.ident_tokens('HTTPServer'), ['http', 'server'])
         self.assertEqual(ex.ident_tokens('user_id'), ['user', 'id'])
         self.assertEqual(ex.ident_tokens('get-user-ID'), ['get', 'user', 'id'])
@@ -195,6 +197,42 @@ class TestGit(Base):
     def test_install_link_copy(self):
         out = run(self.root, 'install', '--link', 'claude', '--copy')
         self.assertTrue(os.path.isfile(os.path.join(self.root, '.claude/skills/lean-code/SKILL.md')), out)
+
+    def test_install_copy_is_refreshed_and_not_indexed(self):
+        run(self.root, 'install', '--link', 'claude', '--copy')
+        skill = os.path.join(self.root, '.claude/skills/lean-code/SKILL.md')
+        write(self.root, '.claude/skills/lean-code/SKILL.md', 'old')
+        self.assertIn('left unchanged', run(self.root, 'install', '--link', 'claude'))
+        self.assertIn('copied', run(self.root, 'install', '--link', 'claude', '--copy'))
+        with open(skill, encoding='utf-8') as f:
+            self.assertIn('name: lean-code', f.read())
+        self.assertIn('(no match)', run(self.root, 'find', 'winnow'))
+        self.assertEqual(run(self.root, 'check'), '')
+
+    def test_root_may_be_a_subdirectory(self):
+        run(self.root, 'index')
+        write(self.root, 'src/api/money.py', 'def format_money(x):\n    return x\n')
+        sub = os.path.join(self.root, 'src')
+        self.assertIn('src/api/money.py:1', run(sub, 'find', 'format money'))
+        write(self.root, 'src/ui/table.ts', 'export function formatDate(d: Date): string {\n  return "";\n}\n')
+        self.assertIn('SIMILAR', run(sub, 'check'))
+        self.assertIn('SIMILAR', run(self.root, 'check', 'src/ui/table.ts'))  # relative to the root, not the cwd
+
+    def test_check_reports_paths_it_cannot_check(self):
+        self.assertIn('note: nope.py is not a file', run(self.root, 'check', 'nope.py'))
+        self.assertIn('note: src is not a file', run(self.root, 'check', 'src'))
+
+    def test_project_files_cannot_change_the_tools(self):
+        write(self.root, '.ctags.d/x.ctags', '--languages=-Python\n')
+        write(self.root, 'lizard.py', 'open("ran.txt", "w").close()\n')
+        write(self.root, 'src/many.py', 'def many(a, b, c, d, e, f):\n    return a\n')
+        self.assertNotIn('~', run(self.root, 'find', 'parse date') if ex.ctags_path() else '')
+        run(self.root, 'check')
+        self.assertFalse(os.path.exists(os.path.join(self.root, 'ran.txt')))
+
+    def test_plugin_version_matches(self):
+        with open(os.path.join(HERE, '..', '.claude-plugin', 'plugin.json'), encoding='utf-8') as f:
+            self.assertEqual(json.load(f)['version'], lean.VERSION)
 
     def test_cli_subprocess_with_spaces(self):
         script = os.path.join(HERE, '..', 'lean-code', 'scripts', 'lean.py')

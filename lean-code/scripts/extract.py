@@ -1,8 +1,10 @@
 """Extractors for lean-code: symbols (universal-ctags, regex fallback) and winnowing fingerprints."""
 import hashlib
+import os
 import re
 import shutil
 import subprocess
+import unicodedata
 from collections import deque
 
 # ---------------------------------------------------------------- languages
@@ -47,6 +49,7 @@ STOP = set('the and for with this that from into its are was were has have not b
 def ident_tokens(s):
     """parseDateString -> [parse, date, string]; HTTPServer -> [http, server]; user_id -> [user, id]."""
     out = []
+    s = re.sub('[\u0300-\u036f]', '', unicodedata.normalize('NFKD', s.replace('ı', 'i')))  # günlük -> gunluk
     for part in re.split(r'[^A-Za-z0-9]+', s):
         out += [t.lower() for t in _SPLIT.findall(part)]
     return [t for t in out if len(t) > 1]
@@ -119,13 +122,19 @@ _CTAGS_KINDS = {'function', 'method', 'class', 'struct', 'interface', 'trait', '
 _ctags = None
 
 
+def which(name):
+    """shutil.which, but never a program planted in the current project (Windows searches the cwd first)."""
+    p = shutil.which(name)
+    return p if p and os.path.isabs(p) else None
+
+
 def ctags_path():
     """Universal Ctags binary or None. Exuberant ctags is ignored (different flags)."""
     global _ctags
     if _ctags is None:
         _ctags = ''
         for name in ('ctags', 'universal-ctags', 'uctags'):
-            p = shutil.which(name)
+            p = which(name)
             if not p:
                 continue
             try:
@@ -144,7 +153,8 @@ def _ctags_symbols(root, paths):
     if not exe or not paths:
         return None
     try:
-        r = subprocess.run([exe, '-L', '-', '-f', '-', '--excmd=number', '--fields=+nK', '--sort=no'],
+        # --options=NONE: a project's own .ctags.d must not change (or redirect) the output
+        r = subprocess.run([exe, '--options=NONE', '-L', '-', '-f', '-', '--excmd=number', '--fields=+nK', '--sort=no'],
                            input='\n'.join(paths), cwd=root, capture_output=True, text=True,
                            encoding='utf-8', errors='replace', timeout=600)
     except (OSError, subprocess.SubprocessError):

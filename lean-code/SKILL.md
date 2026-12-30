@@ -41,7 +41,7 @@ A single map/filter, fixed-size data, or UI code does not trigger the gate.
 - Readability beats brevity: no clever one-liners that hide logic.
 
 ## 4. Check (no rewrite pass)
-When the table says so, run once at the end:
+When the table says so, run once at the end, before committing:
 `LEAN check [changed files]` (no files = git changes). It prints only violations; empty output means clean.
 - SIMILAR: if the existing symbol does the same job, use it and delete yours.
 - DUP / PATTERN are hints: extract only if both blocks mean the same thing and the 3+ rule holds; otherwise ignore.
