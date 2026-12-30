@@ -77,7 +77,9 @@ class Base(unittest.TestCase):
     use_git = True
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix='lean code ')  # space in path on purpose
+        tmp = tempfile.TemporaryDirectory(prefix='lean code ', ignore_cleanup_errors=True)  # space in path on purpose
+        self.addCleanup(tmp.cleanup)
+        self.tmp = tmp.name
         self.root = os.path.join(self.tmp, 'proj')
         os.makedirs(self.root)
         write(self.root, 'src/utils/date.py', DATE_PY)
@@ -87,9 +89,6 @@ class Base(unittest.TestCase):
             git(self.root, 'init', '-q')
             git(self.root, 'add', '.')
             git(self.root, 'commit', '-qm', 'init')
-
-    def tearDown(self):
-        shutil.rmtree(self.tmp, ignore_errors=True)
 
 
 class TestTokens(unittest.TestCase):
@@ -613,10 +612,9 @@ class TestGit(Base):
         self.assertRegex(user, r'^lean-code: 61 files, \+610 -0 \| tests passed \(\d+ s\)$')
 
     def test_hook_in_a_project_without_commits(self):
-        root = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
-        git(root, 'init', '-q')
+        root = os.path.join(self.tmp, 'empty')
         write(root, 'a.py', 'def one():\n    return 1\n')
+        git(root, 'init', '-q')
         self.assertIn('1 file, +2 -0', self.hook(cwd=root)[1])
         self.assertEqual(self.hook(cwd=root), ('', ''))
         os.remove(os.path.join(root, 'a.py'))

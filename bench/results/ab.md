@@ -185,4 +185,6 @@ It should look clean and also work on my phone.
 ## Limits
 
 One run per task and arm, one model in rounds 1 to 3, well-known public repositories. Differences below about 15% cannot be seen.
+The author of the skill wrote the tasks and the hidden tests, the rule about tests was adjusted on the same 18 tasks, and the
+arms of rounds 2 and 3 did not run at the same time.
 The permission rules of the harness refuse chained commands, which costs both arms turns (4.0 and 4.8 refusals per run).

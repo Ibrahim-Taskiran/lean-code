@@ -34,10 +34,10 @@ UNUSED   formatTotal (src/utils/money.ts:14), only tests use it
   copies from 78. Imports, types, data tables, generated files and tests are ignored. `DUP` had 8% false alarms.
 - **UNUSED**: a name that the change removed somewhere and that is now nowhere else in the project outside comments and
   tests. Text and templates count as a use.
-- **Guard**: a hook at the end of a turn. It checks what changed since its last check in this session, also when the agent has
-  committed it, but not what was pulled. It runs the tests first and then looks for copies and unused functions. It sends the
-  agent back three times per turn at most. In a project with 1300 code files it takes 0.2 s without changes, 0.5 s for one
-  file, 2 s for ten and 10 s the first time, plus the time of your tests.
+- **Guard**: a hook at the end of a turn. It checks what changed since its last check in this session, also when the agent
+  has committed it, but not what was pulled or what is inside a git submodule. It runs the tests first and then looks for
+  copies and unused functions. It sends the agent back three times per turn at most. In a project with 1300 code files it
+  takes 0.2 s without changes, 0.5 s for one file, 2 s for ten and 10 s the first time, plus the time of your tests.
 
 ## What it stores
 

@@ -584,7 +584,7 @@ def _memory(root, session, start):
     if start:   # a new session knows what the last one has said
         old = sorted((e.stat().st_mtime, e.path) for e in os.scandir(folder))
         last = _load(old[-1][1]) if old else {}
-        for age, p in old[:-20]:
+        for _, p in old[:-20]:
             os.remove(p)
         return path, head, {k: last[k] for k in ('told', 'slow') if k in last}
     # No SessionStart here: `git init` came later, or the plugin is new. A project that was born today is new work.
