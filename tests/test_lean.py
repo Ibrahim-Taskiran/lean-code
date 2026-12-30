@@ -106,6 +106,21 @@ class TestTokens(unittest.TestCase):
         self.assertEqual([t for t, _ in ex.lex(ts, 'js')], ['const', 'z', '=', 'STR', ';'])
 
 
+    def test_lex_multiline_import_leaves_only_a_barrier(self):
+        toks = [t for t, _ in ex.lex('a();\nimport {\n  Form,\n} from "x";\nb();\n', 'js')]
+        self.assertEqual(toks[:4] + toks[5:], ['a', '(', ')', ';', 'b', '(', ')', ';'])
+        self.assertTrue(toks[4].startswith('\0'))
+        self.assertIn('class', [t for t, _ in ex.lex('namespace A {\n  class B { }\n}\n', 'c')])
+
+    def test_same_job(self):
+        def same(a, b, is_type=False):
+            return lean._same_job(ex.ident_tokens(a), ex.ident_tokens(b), is_type)
+        self.assertTrue(same('formatDateString', 'format_date'))
+        self.assertTrue(same('dateFormat', 'format_date'))
+        self.assertFalse(same('create_catalog_item', 'delete_catalog_item'))
+        self.assertFalse(same('CreateItemRequest', 'CreateItemResponse', True))
+
+
 class TestGit(Base):
     def test_find(self):
         out = run(self.root, 'find', 'parse date time timestamp')
@@ -157,6 +172,20 @@ class TestGit(Base):
         write(self.root, 'src/ui/table.ts', 'export function formatDate(d: Date): string {\n  return d.toISOString();\n}\n')
         out = run(self.root, 'check')
         self.assertIn('SIMILAR  formatDate (src/ui/table.ts:1) ≈ format_date (src/utils/date.py:', out)
+
+    def test_similar_skips_conventions_and_generated_files(self):
+        for i in range(5):
+            write(self.root, f'src/h{i}.py', 'def handle_async(x):\n    return x\n')
+        write(self.root, 'src/gen.py', '# Auto-generated, do not edit\ndef parse_date(x):\n    return x\n')
+        self.assertNotIn('SIMILAR', run(self.root, 'check'))
+
+    def test_find_tsx_and_arrow_functions(self):
+        write(self.root, 'src/ui/spinner.tsx', 'export function other() { return 1; }\n'
+              'export const Spinner = ({\n  size,\n}: Props) => {\n  return <i>{size}</i>;\n};\n')
+        write(self.root, 'src/ui/card.ts', 'function helper() {}\nexport const Card = () => {\n  return 1;\n};\n')
+        out = run(self.root, 'find', 'spinner', 'card')
+        self.assertIn('src/ui/spinner.tsx:2 Spinner', out)
+        self.assertIn('src/ui/card.ts:2 Card', out)
 
     def test_check_dup_exact_and_only_changed_lines(self):
         body = ORDERS_TS.replace('totalOrders', 'totalInvoices')

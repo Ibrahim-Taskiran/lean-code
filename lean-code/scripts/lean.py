@@ -21,22 +21,25 @@ import extract as ex  # noqa: E402
 os.environ['NoDefaultCurrentDirectoryInExePath'] = '1'  # Windows: do not run a git.exe planted in the project
 
 VERSION = '0.2.0'
-SCHEMA = '2'
+SCHEMA = '3'
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_BYTES = 1_000_000
 SKIP_DIRS = {'node_modules', '.venv', 'venv', 'build', 'dist', '.git', 'target', 'bin', 'obj', '.lean-code',
              '__pycache__', '.idea', '.vs', '.vscode', 'Library', 'Temp', '.godot', 'vendor', '.next', 'coverage'}
 FIND_PER_GROUP, FIND_TOTAL, CHECK_TOTAL = 8, 25, 25
 K = W = 20
-EXACT_MIN = K + W - 1          # 39 tokens: shortest copy winnowing guarantees to catch
-STRUCT_MIN = 2 * EXACT_MIN     # 78 tokens: renamed copies and multi-file patterns
+# Winnowing catches every copy of K + W - 1 = 39 tokens; the limits are higher because short copies are mostly
+# framework boilerplate (measured, see bench/results/offline.md).
+EXACT_MIN = 50
+STRUCT_MIN = 78                # renamed copies and multi-file patterns
 PATTERN_FILES = 5
-SIMILAR_RATIO = 0.6
+TYPE_KINDS = {'class', 'struct', 'interface', 'trait', 'enum', 'record', 'object', 'module'}
+SIMILAR_RATIO = 0.65           # 2 of 3 name words
 COMMON_NAMES = set('main init run start stop setup teardown update render constructor tostring equals hashcode '
                    'dispose close open get set reset clear build create handle execute apply call new default '
                    'configure awake ready process physicsprocess onenable ondisable ondestroy fixedupdate '
                    'lateupdate enter exit test'.split())
-_TEST_PATH = re.compile(r'(^|/)(tests?|spec|specs|__tests__)/|(^|/)test_|_test\.|\.test\.|\.spec\.|Tests?\.\w+$')
+_TEST_PATH = re.compile(r'(^|/)(tests?|spec|specs|__tests__)/|(^|/)test_|_test\.|\.(?:test|spec|stories)\.|Tests?\.\w+$')
 
 DDL = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
@@ -84,7 +87,7 @@ def rel(root, path):
 def read_text(path):
     with open(path, 'rb') as f:
         data = f.read()
-    return data, (None if b'\0' in data[:8192] else data.decode('utf-8', 'replace'))
+    return data, (None if b'\0' in data[:8192] else data.decode('utf-8-sig', 'replace'))
 
 
 def is_test(path):
@@ -208,7 +211,7 @@ def index(db, root):
                 toks.update({t: 1 for t in ex.ident_tokens(doc) if len(t) > 2 and t not in ex.STOP})
                 toks.update({t: 2 for t in ex.ident_tokens(name)})
                 db.executemany('INSERT INTO tokens VALUES (?,?,?)', [(t, sid, w) for t, w in toks.items()])
-            if not ex.is_generated(p):
+            if not ex.is_generated(p, text):
                 for mode, fps in enumerate(ex.fingerprints(text, ex.family(p), K, W)):
                     db.executemany('INSERT INTO fp VALUES (?,?,?,?,?,?)', [(mode, h_, p, pos, l, e) for h_, pos, l, e in fps])
         db.executemany('UPDATE files SET mtime_ns=?, size=? WHERE path=?', touched)
@@ -296,9 +299,18 @@ def _hits(changed, a, b):
     return changed is None or any(a <= x <= b for x in changed)
 
 
+def _same_job(a, b, is_type):
+    """Do two names (token lists) suggest the same job? The leading verb must agree (create_x / delete_x do not);
+    for types also the head noun (XRequest / XResponse do not)."""
+    sa, sb = set(a), set(b)
+    shared = len(sa & sb)
+    return shared >= 2 and shared / max(len(sa), len(sb)) >= SIMILAR_RATIO and \
+        (sa == sb or a[0] == b[0] and (not is_type or a[-1] == b[-1]))
+
+
 def _similar(db, path, new_syms, seen):
     out = []
-    for name, line in new_syms:
+    for name, line, kind in new_syms:
         nt = ex.ident_tokens(name)
         joined = ''.join(nt)
         if not nt or name.startswith('__') or is_test(path) or joined in COMMON_NAMES:
@@ -309,16 +321,18 @@ def _similar(db, path, new_syms, seen):
         if not cands:
             continue
         ph = ','.join('?' * len(cands))
+        nfiles = db.execute('SELECT COUNT(DISTINCT path) FROM symbols WHERE name=?', (name,)).fetchone()[0]
+        if nfiles >= PATTERN_FILES:
+            continue   # a framework convention (HandleAsync, AddRoute); real copies still show up as DUP / PATTERN
         scored = []
         for p2, l2, n2 in db.execute(f'SELECT path, line, name FROM symbols WHERE id IN ({ph}) AND path != ?',
                                      [*cands, path]):
-            if is_test(p2):
+            if is_test(p2) or ex.is_generated(p2):
                 continue
             t2 = ex.ident_tokens(n2)
-            shared = len(set(nt) & set(t2))
             same = ''.join(t2) == joined
-            if (same and len(joined) >= 5) or (shared >= 2 and shared / max(len(set(nt)), len(set(t2))) >= SIMILAR_RATIO):
-                scored.append((not same, -shared, p2, l2, n2))
+            if (same and len(joined) >= 5) or _same_job(nt, t2, kind in TYPE_KINDS):
+                scored.append((not same, -len(set(nt) & set(t2)), p2, l2, n2))
         for _, _, p2, l2, n2 in sorted(scored)[:2]:
             key = frozenset([(path, name), (p2, n2)])
             if key not in seen:
@@ -339,7 +353,7 @@ def _extend(A, B, i, j):
 
 def _dups(db, root, path, text, changed):
     """Fingerprint hits are only seeds: each is extended token by token, so reported lengths are exact."""
-    if ex.is_generated(path) or is_test(path):
+    if is_test(path):
         return []
     streams = {path: ex.token_streams(text, ex.family(path))}
 
@@ -442,20 +456,20 @@ def cmd_check(a):
     sim, dup, changed_by_path, seen = [], [], {}, set()
     for p in paths:
         _, text = read_text(os.path.join(root, p))
-        if text is None:
+        if text is None or ex.is_generated(p, text):
             continue
         changed = _changed_lines(root, p) if in_git else None
         changed_by_path[p] = changed
         base = git(root, 'show', f'HEAD:{p}') if in_git and changed is not None else None
         new = []
-        for name, line in db.execute('SELECT name, line FROM symbols WHERE path=? ORDER BY line', (p,)):
+        for name, line, kind in db.execute('SELECT name, line, kind FROM symbols WHERE path=? ORDER BY line', (p,)):
             if in_git:
                 is_new = (changed is None or line in changed) and \
                          (base is None or not re.search(r'\b%s\b' % re.escape(name), base))
             else:
                 is_new = name not in before[p]
             if is_new:
-                new.append((name, line))
+                new.append((name, line, kind))
         sim += _similar(db, p, new, seen)
         dup += _dups(db, root, p, text, changed)
     out = sim + dup + _lizard(db, root, paths, changed_by_path)

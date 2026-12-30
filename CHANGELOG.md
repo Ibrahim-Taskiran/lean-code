@@ -9,6 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Claude Code plugin and marketplace manifests; CI on Linux, Windows and macOS.
 - Accented identifiers are folded (`günlükRapor` matches "gunluk rapor").
+- Offline benchmark (`bench/offline.py`) and A/B harness (`bench/ab.py`).
+
+### Changed
+
+- `SIMILAR` needs the same leading verb (and head noun for types), and skips framework conventions
+  (a name used in 5+ files) and generated files.
+- `DUP` reports exact copies from 50 tokens (was 39).
 
 ### Fixed
 
@@ -18,6 +25,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `check` prints a note for paths it cannot check instead of looking clean; paths may be relative to the root.
 - An installed copy of the skill is no longer indexed or checked as project code.
 - `install --copy` refreshes an earlier copy.
+- `.tsx`, `.mts` and `.cts` files, arrow functions and exported constants are indexed.
+- Multi-line imports and a UTF-8 BOM no longer count as code; a copy never spans an import block.
 
 ## [0.2.0] - 2026-12-02
 

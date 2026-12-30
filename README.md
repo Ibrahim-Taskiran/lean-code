@@ -57,7 +57,7 @@ src/utils/date.py:42 parse_date(text: str, fmt: str = ISO) -> date
 ~ scripts/legacy/conv.js:9 toDate(s)            <- "~" = regex fallback, lower confidence
 
 SIMILAR  formatDate (src/ui/table.ts:12) ≈ format_date (src/utils/date.py:30)
-DUP      src/api/orders.ts:88-101 ≈ src/api/invoices.ts:40-53 (46 tokens, exact)
+DUP      src/api/orders.ts:88-101 ≈ src/api/invoices.ts:40-53 (56 tokens, exact)
 PATTERN  src/api/x.ts:10-30 ≈ 7 files (95 tokens, exact)
 CCN      src/core/pricing.py:12 compute_total ccn=14 (limit 10)
 ```
@@ -70,7 +70,7 @@ No output from `check` means no problems.
   update costs O(changed files); falls back to a stat/hash scan. Symbols from one batched ctags call,
   per-file regex fallback. Name, path and doc-comment tokens go into an inverted index.
 - **find**: token + prefix (4+ chars) lookup, name matches weigh double, ties prefer short names and non-test code.
-- **check / DUP**: robust winnowing (k=20, w=20) on two token streams: exact (identifiers kept, >= 39 tokens)
+- **check / DUP**: robust winnowing (k=20, w=20) on two token streams: exact (identifiers kept, >= 50 tokens)
   and structural (identifiers renamed, >= 78 tokens). Each fingerprint hit is extended token by token, so
   lengths are exact. Imports, type-only blocks, generated files and tests are ignored. Fingerprints shared by
   5+ files are a pattern: short ones are ignored, long ones are reported once as `PATTERN`.

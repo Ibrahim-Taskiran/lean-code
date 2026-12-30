@@ -34,8 +34,11 @@ def family(path):
     return FAMILY.get(path.rsplit('.', 1)[-1].lower()) if '.' in path else None
 
 
-def is_generated(path):
-    return bool(_GENERATED.search(path))
+_GENERATED_NOTE = re.compile(r'@generated|auto-?generated|do not (?:edit|modify)', re.I)
+
+
+def is_generated(path, text=''):
+    return bool(_GENERATED.search(path) or _GENERATED_NOTE.search(text[:500]))
 
 
 # ---------------------------------------------------------------- name tokens
@@ -65,8 +68,9 @@ _PATTERNS = {
            ('class', r'^\s*class\s+(?P<n>\w+)')],
     'js': [('function', r'^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*(?P<n>' + _JS_ID + ')'),
            ('class', r'^\s*(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\s+(?P<n>' + _JS_ID + ')'),
-           ('function', r'^\s*(?:export\s+)?(?:const|let|var)\s+(?P<n>' + _JS_ID + r')\s*(?::[^=]+)?=\s*(?:async\s+)?'
-                        r'(?:function\b|\((?:[^)]*\)\s*(?::[^=]+)?=>|\s*$)|' + _JS_ID + r'\s*=>)'),
+           ('const', r'^(?:export\s+const\s+|const\s+(?=[A-Z]))(?P<n>' + _JS_ID + ')'),   # also: const Button = forwardRef(
+           ('const', r'^\s*(?:const|let|var)\s+(?P<n>' + _JS_ID + r')\s*(?::[^=]+)?=\s*(?:async\s*)?'
+                     r'(?:function\b|\((?:[^)]*\)\s*(?::[^=]+)?=>|[^)]*$)|' + _JS_ID + r'\s*=>)'),
            ('method', r'^\s*(?:(?:public|private|protected|static|async|readonly|override|abstract|get|set)\s+)*'
                       r'(?P<n>' + _JS_ID + r')\s*(?:<[^>]*>)?\s*\([^)]*\)\s*(?::\s*[^{;]+)?\{\s*$')],
     'go': [('function', r'^func\s+(?:\([^)]*\)\s*)?(?P<n>\w+)'),
@@ -154,7 +158,8 @@ def _ctags_symbols(root, paths):
         return None
     try:
         # --options=NONE: a project's own .ctags.d must not change (or redirect) the output
-        r = subprocess.run([exe, '--options=NONE', '-L', '-', '-f', '-', '--excmd=number', '--fields=+nK', '--sort=no'],
+        r = subprocess.run([exe, '--options=NONE', '--map-TypeScript=+.tsx', '--map-TypeScript=+.mts',
+                            '--map-TypeScript=+.cts', '-L', '-', '-f', '-', '--excmd=number', '--fields=+nK', '--sort=no'],
                            input='\n'.join(paths), cwd=root, capture_output=True, text=True,
                            encoding='utf-8', errors='replace', timeout=600)
     except (OSError, subprocess.SubprocessError):
@@ -222,6 +227,10 @@ def symbols(root, texts):
         raw, src = found.get(path), 'ctags'
         if not raw:
             raw, src = _regex_symbols(text, fam), 'regex'
+        elif fam == 'js':   # ctags calls `const f = () => ...` a constant, like any other value
+            raw = raw + [s for s in _regex_symbols(text, fam) if s[1] == 'const']
+        if fam == 'c':      # ctags reports calls in C# top-level statements as methods: `builder.Services.AddX`
+            raw = [s for s in raw if '.' not in s[2]]
         lines = text.splitlines()
         syms, seen = [], set()
         for line, kind, name in raw:
@@ -247,8 +256,10 @@ _LEX = {k: re.compile(rf'(?P<c>{c})|(?P<s>{_STR})|(?P<n>\d[\w.]*)|(?P<i>[^\W\d][
 _LEX_OF = {'py': 'hash', 'rb': 'hash', 'sh': 'hash', 'gd': 'hash', 'lua': 'lua', 'php': 'php'}
 _BOILER = re.compile(
     r'^\s*(?:import\b|from\s+[\w.]+\s+import\b|using\s+[\w.=\s]+;|#\s*include\b|package\b|namespace\b|'
-    r'use\s+[\w:{}, *\\]+;|require\b|extern\s+crate\b|export\s+(?:\*|\{[^}]*\})\s+from\b|'
+    r'use\s+[\w:{}, *\\]+(?:;|\{\s*$)|require\b|extern\s+crate\b|export\s+(?:\*|\{[^}]*\})\s+from\b|'
+    r'export\s+(?:type\s+)?\{[^}]*$|'
     r'(?:const|let|var)\s+[\w{}\s,]+=\s*require\(|.*\{\s*get;.*\})')
+_BOILER_OPEN = re.compile(r'^\s*(?:import|from|use|export)\b[^)}]*[({][^)}]*$')   # continues to a line starting with } or )
 KEYWORDS = set('if else elif for foreach while do return break continue switch case default try catch except '
                'finally throw throws raise class struct interface enum def fn func function fun lambda new delete '
                'yield await async import from as in of is not and or true false null nil none undefined self this '
@@ -257,14 +268,22 @@ KEYWORDS = set('if else elif for foreach while do return break continue switch c
 
 def lex(text, fam):
     """[(token, line)] with comments, boilerplate lines and (brace languages) type-only blocks removed.
-    Numbers -> NUM, strings -> STR; identifiers kept as-is."""
-    skip = {i for i, l in enumerate(text.split('\n'), 1) if _BOILER.match(l)}
+    Numbers -> NUM, strings -> STR; identifiers kept as-is. A file-specific barrier token replaces each removed
+    boilerplate run, so that a match never spans it."""
+    skip, inside = set(), False
+    for i, l in enumerate(text.split('\n'), 1):
+        if inside or _BOILER.match(l):
+            skip.add(i)
+            inside = not re.match(r'\s*[)}]', l) if inside else bool(_BOILER_OPEN.match(l))
+    barrier = '\0' + hashlib.blake2b(text.encode(), digest_size=6).hexdigest()
     toks, line, last = [], 1, 0
     for m in _LEX[_LEX_OF.get(fam, 'c')].finditer(text):
         line += text.count('\n', last, m.start())
         last = m.start()
         g = m.lastgroup
         if g == 'c' or line in skip:
+            if g != 'c' and toks and toks[-1][0] != barrier:
+                toks.append((barrier, line))
             continue
         toks.append(('STR' if g == 's' else 'NUM' if g == 'n' else m.group(), line))
     return toks if fam in NO_BRACES else _drop_type_blocks(toks)
