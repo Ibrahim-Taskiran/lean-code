@@ -11,16 +11,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Accented identifiers are folded (`günlükRapor` matches "gunluk rapor").
 - Offline benchmark (`bench/offline.py`) and A/B harness (`bench/ab.py`).
 
+- `hook` command: a Stop hook that runs `check` and speaks only on a new finding.
+
+### Removed
+
+- `CCN` / lizard check, the `impact` stub and the `references/` files: no use in 15 measured tasks
+  (`bench/results/ab.md`).
+
 ### Changed
 
-- `SIMILAR` reports only identical names (ignoring case and separators), and skips single-word names, names
-  defined in 3+ other files and generated files. Related names were false alarms on unseen repositories.
+- `SKILL.md` is four rules plus the optional check; the `find` and `check` steps are no longer mandatory.
+- `SIMILAR` reports only identical names (ignoring case and separators), and skips methods, single-word
+  names, names defined in 3+ other files and generated files. Related names were false alarms on unseen repositories.
 - `DUP` reports exact copies from 50 tokens (was 39).
 
 ### Fixed
 
-- Security: files in the scanned project could run or steer the tools (`lizard.py`, `.ctags.d/`, and on Windows
-  a planted `git.exe` / `ctags.exe`).
+- Security: files in the scanned project could run or steer the tools (a local `lizard.py`, `.ctags.d/`, and on
+  Windows a planted `git.exe` / `ctags.exe`).
+- No `__pycache__` is written into a project's copy of the skill.
 - `--root` pointing at a subdirectory of a git repository silently missed changes.
 - `check` prints a note for paths it cannot check instead of looking clean; paths may be relative to the root.
 - An installed copy of the skill is no longer indexed or checked as project code.

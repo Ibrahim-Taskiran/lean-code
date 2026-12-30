@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""lean-code CLI: install | index | find | check | impact.
+"""lean-code CLI: install | index | find | check | hook.
 
 Output is bounded and terse on purpose: it is read by coding agents and every line costs tokens.
 """
 import argparse
 import hashlib
-import importlib.util
 import json
 import os
 import re
@@ -15,6 +14,7 @@ import subprocess
 import sys
 import time
 
+sys.dont_write_bytecode = True   # no __pycache__ in a project's copy of the skill
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extract as ex  # noqa: E402
 
@@ -26,13 +26,17 @@ SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_BYTES = 1_000_000
 SKIP_DIRS = {'node_modules', '.venv', 'venv', 'build', 'dist', '.git', 'target', 'bin', 'obj', '.lean-code',
              '__pycache__', '.idea', '.vs', '.vscode', 'Library', 'Temp', '.godot', 'vendor', '.next', 'coverage'}
-FIND_PER_GROUP, FIND_TOTAL, CHECK_TOTAL = 8, 25, 25
+FIND_PER_GROUP, FIND_TOTAL, CHECK_TOTAL, HOOK_TOTAL = 8, 25, 25, 8
+HOOK_MAX_FILES = 5000
+HOOK_TEXT = ('lean-code: possible duplicates in your changes. If you wrote one and both do the same job, reuse the '
+             'existing code and delete yours; otherwise ignore the line and finish.')
 K = W = 20
 # Winnowing catches every copy of K + W - 1 = 39 tokens; the limits are higher because short copies are mostly
 # framework boilerplate (measured, see bench/results/offline.md).
 EXACT_MIN = 50
 STRUCT_MIN = 78                # renamed copies and multi-file patterns
 PATTERN_FILES = 5
+NOT_METHOD = "kind NOT IN ('method', 'member')"
 CONVENTION_FILES = 3           # a name defined in this many other files is a convention, not a duplicate
 COMMON_NAMES = set('main init run start stop setup teardown update render constructor tostring equals hashcode '
                    'dispose close open get set reset clear build create handle execute apply call new default '
@@ -69,10 +73,6 @@ def git(root, *args):
 def find_root(start):
     top = git(start, 'rev-parse', '--show-toplevel')
     return os.path.abspath(top.strip()) if top else os.path.abspath(start)
-
-
-def is_git(root):
-    return git(root, 'rev-parse', '--is-inside-work-tree') is not None
 
 
 def zsplit(out):
@@ -233,15 +233,14 @@ def cmd_index(a):
 
 # ---------------------------------------------------------------- find
 
-def _lookup(db, term, name_only=False):
+def _lookup(db, term):
     """{symbol_id: weight} for one query token; prefix match for terms of 4+ chars."""
-    wcond = ' AND w=2' if name_only else ''
     if len(term) >= 4:
         hi = term[:-1] + chr(ord(term[-1]) + 1)
-        rows = db.execute(f'SELECT symbol_id, MAX(w) FROM tokens WHERE token>=? AND token<?{wcond} GROUP BY symbol_id',
+        rows = db.execute('SELECT symbol_id, MAX(w) FROM tokens WHERE token>=? AND token<? GROUP BY symbol_id',
                           (term, hi))
     else:
-        rows = db.execute(f'SELECT symbol_id, MAX(w) FROM tokens WHERE token=?{wcond} GROUP BY symbol_id', (term,))
+        rows = db.execute('SELECT symbol_id, MAX(w) FROM tokens WHERE token=? GROUP BY symbol_id', (term,))
     return dict(rows)
 
 
@@ -300,16 +299,16 @@ def _hits(changed, a, b):
 
 def _similar(db, path, new_syms, seen):
     """New symbols whose name already exists elsewhere. Only identical names (ignoring case and separators): related
-    names were 25 of 25 false alarms on unseen repositories, see bench/results/offline.md."""
+    names were 25 of 25 false alarms on unseen repositories, see bench/results/offline.md. Methods are left out: the
+    same name in two classes is polymorphism."""
     out = []
     for name, line in new_syms:
         nt = ex.ident_tokens(name)
         joined = ''.join(nt)
         if len(nt) < 2 or name.startswith('__') or is_test(path) or joined in COMMON_NAMES:
             continue
-        cands = _lookup(db, nt[0], name_only=True)
-        rows = db.execute(f"SELECT path, line, name FROM symbols WHERE id IN ({','.join('?' * len(cands))}) "
-                          'AND path != ? ORDER BY path, line', [*cands, path])
+        rows = db.execute('SELECT path, line, name FROM symbols WHERE id IN (SELECT symbol_id FROM tokens WHERE token=? AND w=2)'
+                          f' AND path != ? AND {NOT_METHOD} ORDER BY path, line', (nt[0], path))
         same = [r for r in rows if ''.join(ex.ident_tokens(r[2])) == joined and not is_test(r[0])
                 and not ex.is_generated(r[0])]
         if len({r[0] for r in same}) >= CONVENTION_FILES:
@@ -383,67 +382,30 @@ def _dups(db, root, path, text, changed):
     return out
 
 
-def _lizard(db, root, paths, changed_by_path):
-    if importlib.util.find_spec('lizard'):
-        cmd = [sys.executable, '-m', 'lizard']
-    elif ex.which('lizard'):
-        cmd = [ex.which('lizard')]
-    else:
-        if meta(db, 'noted_lizard') is None:
-            set_meta(db, noted_lizard='1')
-            return ['note: lizard not found, CCN skipped (pip install lizard)']
-        return []
-    try:
-        # not cwd=root: `python -m` would import the project's own lizard.py, token.py, ...
-        r = subprocess.run([*cmd, '-C', '10', '-L', '60', '-a', '5', '-w', *(os.path.join(root, p) for p in paths)], cwd=SKILL_DIR,
-                           capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
-    except (OSError, subprocess.SubprocessError):
-        return ['note: lizard failed, CCN skipped']
-    out = []
-    rx = re.compile(r'^(.*?):(\d+): warning: (\S+) has (\d+) NLOC, (\d+) CCN, \d+ token, (\d+) PARAM, (\d+) length')
-    for m in map(rx.match, r.stdout.splitlines()):
-        if not m:
-            continue
-        p, line, name, ccn, params, length = rel(root, m[1]), int(m[2]), m[3], int(m[5]), int(m[6]), int(m[7])
-        if not _hits(changed_by_path.get(p), line, line + length - 1):
-            continue
-        bad = [f'ccn={ccn} (limit 10)'] * (ccn > 10) + [f'len={length} (limit 60)'] * (length > 60) + \
-              [f'params={params} (limit 5)'] * (params > 5)
-        out.append(f"CCN      {p}:{line} {name} {' '.join(bad)}")
-    return out
+def _dirty(root):
+    """Changed and untracked files, or None outside git."""
+    out = git(root, 'status', '--porcelain', '-z', '--untracked-files=all', '--no-renames')
+    return None if out is None else [e[3:] for e in zsplit(out)]
 
 
-def cmd_check(a):
-    root = find_root(a.root or os.getcwd())
-    db = open_db(root)
-    in_git = is_git(root)
-    if a.files:
-        # agents pass paths relative to the cwd or to the root
-        paths = [rel(root, f if os.path.exists(f) else os.path.join(root, f)) for f in a.files]
-        for p in paths:
-            if p.startswith('../') or not os.path.isfile(os.path.join(root, p)):
-                print(f'note: {p} is not a file in this project, skipped')
-    elif in_git:
-        paths = [e[3:] for e in zsplit(git(root, 'status', '--porcelain', '-z', '--untracked-files=all', '--no-renames'))]
-    else:
-        print('check: pass the changed files (not a git repo)')
-        return 2
-    paths = sorted({p for p in paths if ex.family(p) and not p.startswith('../') and not _skipped(p)
-                    and os.path.isfile(os.path.join(root, p))})
-    if not paths:
-        return 0
+def _checkable(root, paths):
+    return sorted({p for p in paths if ex.family(p) and not p.startswith('../') and not _skipped(p)
+                   and os.path.isfile(os.path.join(root, p))})
+
+
+def duplicates(db, root, paths, in_git):
+    """SIMILAR and DUP / PATTERN lines for paths from _checkable."""
     before = {p: {n for (n,) in db.execute('SELECT name FROM symbols WHERE path=?', (p,))} for p in paths}
     index(db, root)
-    sim, dup, changed_by_path, seen = [], [], {}, set()
+    sim, dup, seen = [], [], set()
     for p in paths:
         _, text = read_text(os.path.join(root, p))
         if text is None or ex.is_generated(p, text):
             continue
         changed = _changed_lines(root, p) if in_git else None
-        changed_by_path[p] = changed
         base = git(root, 'show', f'HEAD:{p}') if in_git and changed is not None else None
         new = []
-        for name, line in db.execute('SELECT name, line FROM symbols WHERE path=? ORDER BY line', (p,)):
+        for name, line in db.execute(f'SELECT name, line FROM symbols WHERE path=? AND {NOT_METHOD} ORDER BY line', (p,)):
             if in_git:
                 is_new = (changed is None or line in changed) and \
                          (base is None or not re.search(r'\b%s\b' % re.escape(name), base))
@@ -453,11 +415,55 @@ def cmd_check(a):
                 new.append((name, line))
         sim += _similar(db, p, new, seen)
         dup += _dups(db, root, p, text, changed)
-    out = sim + dup + _lizard(db, root, paths, changed_by_path)
+    return sim + dup
+
+
+def cmd_check(a):
+    root = find_root(a.root or os.getcwd())
+    dirty = _dirty(root)
+    paths = dirty
+    if a.files:
+        # agents pass paths relative to the cwd or to the root
+        paths = [rel(root, f if os.path.exists(f) else os.path.join(root, f)) for f in a.files]
+        for p in paths:
+            if p.startswith('../') or not os.path.isfile(os.path.join(root, p)):
+                print(f'note: {p} is not a file in this project, skipped')
+    elif dirty is None:
+        print('check: pass the changed files (not a git repo)')
+        return 2
+    paths = _checkable(root, paths)
+    if not paths:
+        return 0
+    db = open_db(root)
+    out = duplicates(db, root, paths, dirty is not None)
     for line in out[:CHECK_TOTAL]:
         print(line)
     if len(out) > CHECK_TOTAL:
         print(f'... {len(out) - CHECK_TOTAL} more')
+    return 0
+
+
+def cmd_hook(a):
+    """Stop hook (Claude Code, Codex): silent unless the changed code has a duplicate that was not reported before."""
+    event = json.load(sys.stdin)
+    if event.get('stop_hook_active'):
+        return 0
+    root = find_root(a.root or event.get('cwd') or os.getcwd())
+    paths = _checkable(root, _dirty(root) or [])
+    if not paths:
+        return 0
+    # shortcut: no first index of a very large repository inside a hook; `lean.py index` once enables it
+    if not os.path.exists(os.path.join(root, '.lean-code', 'index.db')) and \
+            len(zsplit(git(root, 'ls-files', '-z'))) > HOOK_MAX_FILES:
+        return 0
+    db = open_db(root)
+    told = set(json.loads(meta(db, 'told') or '[]'))
+    keys = {re.sub(r':\d+(-\d+)?|\(\d+ tokens.*', '', x): x for x in duplicates(db, root, paths, True)}
+    new = {k: x for k, x in keys.items() if k not in told}
+    if new:
+        set_meta(db, told=json.dumps(sorted(told | set(new))))
+        lines = list(new.values())[:HOOK_TOTAL]
+        print(json.dumps({'decision': 'block', 'reason': HOOK_TEXT + '\n' + '\n'.join(lines)}))
     return 0
 
 
@@ -526,10 +532,7 @@ def cmd_install(a):
             print(f'{tool}: no known user-level path, use project level')
             continue
         print(_place(SKILL_DIR, os.path.join(base, 'lean-code'), a.copy))
-    ts = importlib.util.find_spec('tree_sitter') is not None
-    lz = importlib.util.find_spec('lizard') is not None or ex.which('lizard') is not None
-    print(f"tools: ctags={'yes' if ex.ctags_path() else 'no'} lizard={'yes' if lz else 'no'} "
-          f"tree-sitter={'yes' if ts else 'no'}")
+    print(f"tools: ctags={'yes' if ex.ctags_path() else 'no (regex fallback)'}")
     return 0
 
 
@@ -553,17 +556,14 @@ def main(argv=None):
     sub.add_parser('index', help='update the symbol index incrementally')
     p = sub.add_parser('find', help='search existing symbols; one argument per need')
     p.add_argument('queries', nargs='+')
-    p = sub.add_parser('check', help='report SIMILAR / DUP / PATTERN / CCN for changed files')
+    p = sub.add_parser('check', help='report SIMILAR / DUP / PATTERN for changed files')
     p.add_argument('files', nargs='*', help='default: files changed in git')
-    sub.add_parser('impact', help='(planned for v0.3)')
+    sub.add_parser('hook', help='Stop hook: reads the event on stdin, speaks only on a new finding')
     a = ap.parse_args(argv)
     if a.root:
         a.root = os.path.abspath(a.root)
-    if a.cmd == 'impact':
-        print('impact: planned for v0.3 (tree-sitter call graph)')
-        return 2
     try:
-        return {'install': cmd_install, 'index': cmd_index, 'find': cmd_find, 'check': cmd_check}[a.cmd](a) or 0
+        return {'install': cmd_install, 'index': cmd_index, 'find': cmd_find, 'check': cmd_check, 'hook': cmd_hook}[a.cmd](a) or 0
     finally:
         while _open_dbs:
             _open_dbs.pop().close()

@@ -165,7 +165,10 @@ class TestGit(Base):
         out = run(self.root, 'check')
         self.assertIn('SIMILAR  formatDate (src/ui/table.ts:1) ≈ format_date (src/utils/date.py:', out)
 
-    def test_similar_skips_conventions_and_generated_files(self):
+    def test_similar_skips_conventions_methods_and_generated_files(self):
+        if ex.ctags_path():   # the regex fallback cannot tell a Python method from a function
+            write(self.root, 'src/a.py', 'class A:\n    def load_all(self):\n        return 1\n')
+            write(self.root, 'src/b.py', 'class B:\n    def load_all(self):\n        return 2\n')
         for i in range(5):
             write(self.root, f'src/h{i}.py', 'def handle_async(x):\n    return x\n')
         write(self.root, 'src/gen.py', '# Auto-generated, do not edit\ndef parse_date(x):\n    return x\n')
@@ -213,7 +216,7 @@ class TestGit(Base):
             text = f.read()
         self.assertTrue(text.startswith('# Project\n'))
         self.assertEqual(text.count('lean:rules-start'), 1)
-        self.assertIn('## Lean code\n- Adding a function/class/helper', text)
+        self.assertIn('## Lean code\n- Before writing a helper', text)
 
     def test_install_link_copy(self):
         out = run(self.root, 'install', '--link', 'claude', '--copy')
@@ -239,17 +242,33 @@ class TestGit(Base):
         self.assertIn('SIMILAR', run(sub, 'check'))
         self.assertIn('SIMILAR', run(self.root, 'check', 'src/ui/table.ts'))  # relative to the root, not the cwd
 
+    def hook(self, **event):
+        script = os.path.join(HERE, '..', 'lean-code', 'scripts', 'lean.py')
+        p = subprocess.run([sys.executable, script, 'hook'], input=json.dumps({'cwd': self.root, **event}),
+                           capture_output=True, text=True, encoding='utf-8')
+        self.assertEqual((p.returncode, p.stderr), (0, ''))
+        return p.stdout
+
+    def test_hook_speaks_once_and_only_on_a_finding(self):
+        self.assertEqual(self.hook(), '')
+        self.assertFalse(os.path.exists(os.path.join(self.root, '.lean-code')))  # nothing changed: no index either
+        write(self.root, 'src/ok.py', 'def brand_new_thing(x):\n    return x\n')
+        self.assertEqual(self.hook(), '')
+        write(self.root, 'src/ui/table.ts', 'export function formatDate(d: Date): string {\n  return "";\n}\n')
+        self.assertEqual(self.hook(stop_hook_active=True), '')
+        out = json.loads(self.hook())
+        self.assertEqual(out['decision'], 'block')
+        self.assertIn('SIMILAR  formatDate', out['reason'])
+        write(self.root, 'src/ui/table.ts', '\n\nexport function formatDate(d: Date): string {\n  return "";\n}\n')
+        self.assertEqual(self.hook(), '')   # same finding on another line
+
     def test_check_reports_paths_it_cannot_check(self):
         self.assertIn('note: nope.py is not a file', run(self.root, 'check', 'nope.py'))
         self.assertIn('note: src is not a file', run(self.root, 'check', 'src'))
 
     def test_project_files_cannot_change_the_tools(self):
         write(self.root, '.ctags.d/x.ctags', '--languages=-Python\n')
-        write(self.root, 'lizard.py', 'open("ran.txt", "w").close()\n')
-        write(self.root, 'src/many.py', 'def many(a, b, c, d, e, f):\n    return a\n')
         self.assertNotIn('~', run(self.root, 'find', 'parse date') if ex.ctags_path() else '')
-        run(self.root, 'check')
-        self.assertFalse(os.path.exists(os.path.join(self.root, 'ran.txt')))
 
     def test_plugin_version_matches(self):
         with open(os.path.join(HERE, '..', '.claude-plugin', 'plugin.json'), encoding='utf-8') as f:
