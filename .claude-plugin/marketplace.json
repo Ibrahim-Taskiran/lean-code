@@ -1,0 +1,14 @@
+{
+  "name": "lean-code",
+  "description": "Lean code skill for Claude Code",
+  "owner": {
+    "name": "Ibrahim Taskiran"
+  },
+  "plugins": [
+    {
+      "name": "lean-code",
+      "source": "./",
+      "description": "Find reusable code before writing; check duplicates, similar symbols and complexity after."
+    }
+  ]
+}

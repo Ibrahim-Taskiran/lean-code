@@ -1,0 +1,13 @@
+{
+  "name": "lean-code",
+  "version": "0.2.0",
+  "description": "Makes AI-written code shorter and duplicate-free: finds existing code to reuse before writing, and reports similar, duplicated and over-complex code after.",
+  "author": {
+    "name": "Ibrahim Taskiran"
+  },
+  "homepage": "https://github.com/Ibrahim-Taskiran/lean-code",
+  "repository": "https://github.com/Ibrahim-Taskiran/lean-code",
+  "license": "MIT",
+  "keywords": ["skill", "code-reuse", "duplication", "complexity", "lint"],
+  "skills": ["./lean-code"]
+}
