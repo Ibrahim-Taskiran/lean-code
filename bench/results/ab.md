@@ -1,7 +1,8 @@
 # A/B measurement: does the skill help the agent?
 
 18 tasks (Python: mkdocs, TypeScript: bulletproof-react, Rust: hyperfine), 15 of them in round 1, each run once per arm in an isolated headless Claude Code session. Hidden tests decide pass or fail. Harness: `bench/ab.py`.
-**Round 3 measures the released version**; rounds 1 and 2 show how it got there. Round 4 starts from an empty folder.
+**Round 3 measures the version before the last two rule changes** (end of round 4); rounds 1 and 2 show how it got there.
+Round 4 starts from an empty folder.
 Changes are geometric means of per-task ratios to the arm without the skill, with a bootstrap 95% interval.
 
 ## Round 1: skill v0.2 workflow with the fixed engine, Haiku 5.5

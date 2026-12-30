@@ -31,7 +31,7 @@
 
 - Ajan her sorunu bir kez duyar, bir turda en çok üç kez geri gönderilir. Temizse 0 token.
 - Hook izin sormadan çalışır. Bu yüzden test komutu yalnız `.git/config` içinden okunur (`git config lean-code.test "npm test"`);
-  klonlanan bir repo kendi komutunu getiremez.
+  klonlanan bir repo kendi komutunu getiremez. Onay komut içindir: komutun başlattığı kod sonradan değişirse yine sormadan çalışır.
 - Projede test varsa ve komut yoksa bekçi ajana bir kez söyler: ajan komutu önerir, kullanıcı araç izniyle onaylar ya da
   reddeder. Reddedilirse bir daha sorulmaz. Git komutlarına genel izin veren kullanıcıda soru çıkmaz.
 - `.html` sayfalarında yalnız `<script>` içindeki JavaScript okunur; sayfanın geri kalanı fonksiyon için kullanım sayılır.
@@ -599,6 +599,6 @@ Kriterleri sağlamayan kural veya adım **çıkarılır**. Skill, işe yaramayan
 | **v0.1** | `SKILL.md` + `install` (kural üretimi) + `index` / `find` (ctags + regex yedeği) + her araçta duman testi |
 | **v0.2** | `check`: SIMILAR + iki seviyeli winnowing klon tespiti + isteğe bağlı `lizard` |
 | ⛔ **Kapı** | **Bölüm 8 ölçümleri.** v0.1–v0.2 başarı kriterlerini sağlamıyorsa yeni özellik eklenmez; önce mevcut kurallar ve eşikler düzeltilir veya silinir. |
-| **v1.0** | Ölçümlerle doğrulanmış kural seti, paylaşılabilir paket. Koşul: son kural metni ölçülür ve maliyet skill'siz hâli geçmez. **Sağlandı (2026-12-30): %0 [−19, +23]** |
+| **v1.0** | Ölçümlerle doğrulanmış kural seti, paylaşılabilir paket. Koşul: son kural metni ölçülür ve maliyet skill'siz hâli geçmez. 2026-12-30'da sağlandı: %0 [−19, +23]. **İki kural 2026-12-31'de değişti, yeni metin henüz ölçülmedi.** |
 
 > tree-sitter, `impact` ve git hook ile indeks güncelleme plandan çıkarıldı: hiçbir ölçüm bunlara ihtiyaç göstermedi.

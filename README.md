@@ -31,7 +31,7 @@ length is not certain (next section). Installing both brought no advantage in fo
 18 tasks in three public repositories, Claude Haiku 5.5, hidden tests, one run per task. Change against no skill, with a
 95% interval:
 
-| | no skill | lean-code 1.0 | ponytail 5.3.3 |
+| | no skill | lean-code | ponytail 5.3.3 |
 |---|---|---|---|
 | Hidden tests passed | 17/18 | 17/18 | 18/18 |
 | Added code lines | 58.7 | 36.6, **-39% [-49, -29]** | 43.2, -32% [-40, -23] |
@@ -39,7 +39,8 @@ length is not certain (next section). Installing both brought no advantage in fo
 | Cost | $0.0136 | $0.0123, 0% [-19, +23] | $0.0109, -11% [-26, +5] |
 
 So it gives **shorter code at about the same cost**. It is not proven to save tokens, and the differences to ponytail are
-not certain. One model and one run per task is a small sample.
+not certain. `find` ran in only 7 of the 18 sessions and reuse was not better in those, so its benefit is not proven. One
+model and one run per task is a small sample, and the columns did not run at the same time.
 
 **New projects.** Haiku 5.5 and Sonnet 5.6 built an expense tracker for the terminal and a to-do page from an empty folder,
 one run each. Sums of the two projects:
@@ -53,17 +54,21 @@ one run each. Sums of the two projects:
 | Cost, Sonnet | $0.132 | $0.117 | $0.134 | $0.132 |
 
 lean-code was the shortest in all four comparisons. Its tokens went from -43% to +55% depending on the project, so a saving
-is not proven here either. Short had a price: lean-code left out comforts that nobody asked for, for example a message for
-an empty list, and wrote no tests. Two of the five rules were changed because of that. **The new text has not been measured
-yet.** The guard had nothing to report.
+is not proven here either. Short had a price: lean-code said nothing about an empty list, one version ended in a traceback
+on a damaged data file, one could lose data if it crashed while saving, and there were no tests. The code without a skill
+only lacked the tests. The guard had nothing to report.
+
+Two of the five rules were changed because of that. **Both tables show the rules before this change; the new ones have not
+been measured yet.**
 
 **The guard** in the first runs only looked for copies; it spoke in 2 of 18 and the agent left the code as it was. The tests
 and the search for unused functions are newer and have not been measured with an agent yet. What is known:
 
-- 28 of 105 benchmark sessions ended without a test run after the last edit. Of 66 results that were checked with the
-  project's own tests, 3 were broken.
-- In 1954 commits of eight public repositories it calls 30 functions unused; 28 of them were never used again. In commits
-  written with AI it would have spoken about unused functions in 2.5% and about copies in 6%.
+- 28 of 105 benchmark sessions, with and without a skill, ended without a test run after the last edit. Of 66 results that
+  were checked with the project's own tests, 3 were broken: two with an older lean-code, one with ponytail.
+- In 1954 commits of eight public repositories it calls 30 functions unused; 28 of them were never used again. The check was
+  written with these repositories in view, so expect less elsewhere. In commits written with AI it would have spoken about
+  unused functions in 2.5% and about copies in 6%.
 
 All numbers, misses and raw data: [A/B](bench/results/ab.md), [offline](bench/results/offline.md).
 
@@ -96,10 +101,14 @@ unused functions. You can also set the command yourself, change it, or remove it
 git config lean-code.test "npm test"
 ```
 
-The guard runs without a permission prompt, and a test command can start anything. So it runs only the command in your
-`.git/config`; a cloned repository cannot bring its own. If you let the agent run every git command without asking, you
-will not see the question either. Tests that take more than 120 seconds are stopped and stay off until another command is
-set, for example one that runs only the fast tests.
+The guard runs without a permission prompt. So it runs only the command in your `.git/config`; a cloned repository cannot
+bring its own. **You approve the command, not the code that it starts.** If the agent or a pulled branch changes the test
+script, the guard runs the new one without asking. Turn it off before you work on code that you do not trust:
+`git config --unset lean-code.test`. If you let the agent run every git command without asking, you will not see the
+question either.
+
+Tests that take more than 120 seconds are stopped and stay off until another command is set, for example one that runs only
+the fast tests.
 
 **Antigravity, or any of the three without the plugin**
 
