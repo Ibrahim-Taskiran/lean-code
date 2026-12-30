@@ -27,7 +27,7 @@ FAMILY = {ext: fam for fam, exts in _EXTS.items() for ext in exts.split()}
 NO_BRACES = {'py', 'rb', 'lua', 'gd', 'sh'}
 
 _GENERATED = re.compile(
-    r'(\.g\.cs|\.designer\.cs|\.d\.ts|\.min\.js|\.pb\.go|_pb2\.py|\.generated\.\w+)$|(^|/)(?:migrations?|generated)/', re.I)
+    r'(\.g\.cs|\.designer\.cs|\.d\.ts|\.min\.js|\.pb\.go|_pb2\.py|\.generated\.\w+)$|(^|/)(?:migrations?|generated|alembic/versions)/', re.I)
 
 
 def family(path):
@@ -251,9 +251,12 @@ _COMMENT = {
     'lua': r'--\[\[[\s\S]*?\]\]|--[^\n]*',
     'php': r'#[^\n]*|//[^\n]*|/\*[\s\S]*?\*/',
 }
-_LEX = {k: re.compile(rf'(?P<c>{c})|(?P<s>{_STR})|(?P<n>\d[\w.]*)|(?P<i>[^\W\d][\w$]*|\$[\w$]*)|(?P<o>[^\s\w])')
+_JS_REGEX = r'(?<=[(,=:\[!&|?{};\s])/(?![/*\s>=])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/[a-z]*'
+_COMMENT['js'] = _COMMENT['c']
+_LEX = {k: re.compile(rf'(?P<c>{c})|(?P<s>{_STR}{"|" + _JS_REGEX if k == "js" else ""})|(?P<n>\d[\w.]*)|'
+                      r'(?P<i>[^\W\d][\w$]*|\$[\w$]*)|(?P<o>[^\s\w])')
         for k, c in _COMMENT.items()}
-_LEX_OF = {'py': 'hash', 'rb': 'hash', 'sh': 'hash', 'gd': 'hash', 'lua': 'lua', 'php': 'php'}
+_LEX_OF = {'js': 'js', 'py': 'hash', 'rb': 'hash', 'sh': 'hash', 'gd': 'hash', 'lua': 'lua', 'php': 'php'}
 _BOILER = re.compile(
     r'^\s*(?:import\b|from\s+[\w.]+\s+import\b|using\s+[\w.=\s]+;|#\s*include\b|package\b|namespace\b|'
     r'use\s+[\w:{}, *\\]+(?:;|\{\s*$)|require\b|extern\s+crate\b|export\s+(?:\*|\{[^}]*\})\s+from\b|'
@@ -266,12 +269,12 @@ KEYWORDS = set('if else elif for foreach while do return break continue switch c
                'super static public private protected const let var val void with pass goto'.split())
 
 
-def lex(text, fam):
+def lex(text, fam, raw=False):
     """[(token, line)] with comments, boilerplate lines and (brace languages) type-only blocks removed.
     Numbers -> NUM, strings -> STR; identifiers kept as-is. A file-specific barrier token replaces each removed
-    boilerplate run, so that a match never spans it."""
+    boilerplate run, so that a match never spans it. raw=True only removes comments."""
     skip, inside = set(), False
-    for i, l in enumerate(text.split('\n'), 1):
+    for i, l in enumerate([] if raw else text.split('\n'), 1):
         if inside or _BOILER.match(l):
             skip.add(i)
             inside = not re.match(r'\s*[)}]', l) if inside else bool(_BOILER_OPEN.match(l))
@@ -285,8 +288,8 @@ def lex(text, fam):
             if g != 'c' and toks and toks[-1][0] != barrier:
                 toks.append((barrier, line))
             continue
-        toks.append(('STR' if g == 's' else 'NUM' if g == 'n' else m.group(), line))
-    return toks if fam in NO_BRACES else _drop_type_blocks(toks)
+        toks.append((m.group() if raw else 'STR' if g == 's' else 'NUM' if g == 'n' else m.group(), line))
+    return toks if raw or fam in NO_BRACES else _drop_type_blocks(toks)
 
 
 def _drop_type_blocks(toks):
@@ -368,3 +371,131 @@ def fingerprints(text, fam, k, w):
     """(exact, structural) fingerprint lists."""
     exact, struct, lines = token_streams(text, fam)
     return winnow(exact, lines, k, w), winnow(struct, lines, k, w)
+
+
+# ---------------------------------------------------------------- function bodies
+
+_WORD = re.compile(r'[^\W\d][\w$]*$|\$[\w$]*$')
+_CLASSES = {'class', 'struct', 'interface', 'record', 'object', 'trait', 'enum', 'module'}
+
+
+def _is_name(tok):
+    return bool(_WORD.match(tok)) and tok.lower() not in KEYWORDS
+
+
+def _depth(tok):
+    return (tok in ('(', '[', '{')) - (tok in (')', ']', '}'))
+
+
+def _close(toks, i):
+    """Index of the bracket that closes toks[i]."""
+    d = 0
+    for j in range(i, len(toks)):
+        d += _depth(toks[j][0])
+        if d == 0:
+            return j
+    return len(toks)
+
+
+def _indented_body(toks, lines, fam, i):
+    n, j, line = len(toks), i + 1, toks[i][1]
+    if fam in ('py', 'gd'):
+        d = 0
+        while j < n and (d or toks[j][0] != ':'):
+            d += _depth(toks[j][0])
+            j += 1
+        if j == n:
+            return None
+        head = toks[j][1]
+    else:
+        while j < n and toks[j][1] == line:
+            j += 1
+        j, head = j - 1, line
+    indent, last = len(lines[line - 1]) - len(lines[line - 1].lstrip()), head
+    for k in range(head, len(lines)):
+        if lines[k].strip():
+            if len(lines[k]) - len(lines[k].lstrip()) <= indent:
+                break
+            last = k + 1
+    end = j + 1
+    while end < n and toks[end][1] <= last:
+        end += 1
+    return toks[i + 1:j], toks[j + 1:end]
+
+
+def _braced_body(toks, fam, i):
+    n, j = len(toks), i + 1
+    t = lambda k: toks[k][0] if k < n else ''
+    while j < n:
+        if t(j) == '{' and t(j - 1) in (':', '<', '|', '&', ','):   # an object type in the signature
+            j = _close(toks, j) + 1
+        elif t(j) == '{':
+            return toks[i + 1:j], toks[j + 1:_close(toks, j)]
+        elif t(j) == '=' and t(j + 1) == '>':
+            if t(j + 2) == '{':
+                return toks[i + 1:j], toks[j + 3:_close(toks, j + 2)]
+            k = j + 2
+            while k < n and t(k) not in (';', ',', ')', ']', '}'):
+                k = _close(toks, k) + 1 if _depth(t(k)) > 0 else k + 1
+                if k < n and toks[k][1] > toks[k - 1][1] and t(k) not in ('.', '?', ':', '|', '&', '+') \
+                        and t(k - 1) not in ('=', '>', '?', ':', '|', '&', '+'):
+                    break
+            return toks[i + 1:j], toks[j + 2:k]
+        elif t(j) == '=':
+            j += 2 if t(j + 1) == 'async' else 1
+            arrow = _is_name(t(j)) and t(j + 1) == '=' and t(j + 2) == '>'
+            if fam != 'js' or not (arrow or t(j) in ('(', '<', 'function')):
+                return None   # a value, not a function
+        elif t(j) in (';', '}', ')'):
+            return None
+        else:
+            j = _close(toks, j) + 1 if t(j) in ('(', '[') else j + 1
+    return None
+
+
+def _normal(params, body, fam):
+    """Body tokens with parameters and local variables numbered; every other name and every literal stays."""
+    if fam == 'py' and body and body[0][0][0] in '"\'' and (len(body) == 1 or body[1][1] > body[0][1]):
+        body = body[1:]   # docstring
+    p, t, n = [''] + [x for x, _ in params] + [')'], [x for x, _ in body] + ['', '', ''], len(body)
+    local = {b for a, b, c in zip(p, p[1:], p[2:])
+             if _is_name(b) and c in (',', ')', ':', '=', '?', '}', ']') and a not in (':', '|', '<', '.', '&')}
+    for k in range(n):
+        if _is_name(t[k]):
+            before = t[k - 1] if k else ''
+            starts = k == 0 or body[k - 1][1] < body[k][1]
+            assigned = t[k + 1] == '=' and t[k + 2] != '=' and (starts if fam in ('py', 'gd') else _is_name(before))
+            arrow = fam == 'js' and t[k + 1] == '=' and t[k + 2] == '>'
+            if assigned or arrow or before in ('const', 'let', 'var', 'for', 'foreach'):
+                local.add(t[k])
+    names, out = {}, []
+    for k, x in enumerate(t[:n]):
+        before = t[k - 1] if k else ''
+        # a member, an object key or a named argument is part of an interface
+        key = before == '.' or (before in ('{', ',') and t[k + 1] in (',', '}', ':')) or \
+            (t[k + 1] == '=' and (before in ('(', ',') or (fam == 'js' and t[k + 2] == '{')))
+        out.append(names.setdefault(x, f'${len(names)}') if x in local and not key else x)
+    while out and out[-1] == ';':
+        out.pop()
+    return out
+
+
+def bodies(text, fam, syms, minlen):
+    """[(hash, first line, last line, name, kind, names used)] of the functions with at least minlen body tokens.
+    Two functions with the same hash do the same thing: only parameter and local names may differ."""
+    toks, lines, first = lex(text, fam, raw=True), text.splitlines(), {}
+    for i, tok in enumerate(toks):
+        first.setdefault(tok, i)
+    classes = {s[2] for s in syms if s[1] in _CLASSES}
+    out = []
+    for line, kind, name, *_ in syms:
+        i = first.get((re.split(r'[.:]', name)[-1], line))
+        if i is None or kind in _CLASSES or name in classes or name in ('constructor', '__init__'):
+            continue
+        found = _indented_body(toks, lines, fam, i) if fam in NO_BRACES else _braced_body(toks, fam, i)
+        if found and len(found[1]) >= minlen:
+            norm = _normal(*found, fam)
+            if len(norm) >= minlen:
+                h = int.from_bytes(hashlib.blake2b('\0'.join(norm).encode(), digest_size=8).digest(), 'little', signed=True)
+                out.append((h, line, found[1][-1][1], name, kind, {x for x in norm if _is_name(x)}))
+    return out

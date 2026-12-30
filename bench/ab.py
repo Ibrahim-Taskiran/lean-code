@@ -7,7 +7,7 @@
   ab.py report runs.jsonl [more.jsonl ...]
 
 Arms: off = nothing; on = skill folder + rules block; rules = rules block only; hook = rules + silent Stop hook;
-find = rules that name the `lean.py find` command + hook.
+find = rules that name the `lean.py find` command + hook; rival = another plugin, loaded from --rival DIR.
 """
 import argparse
 import csv
@@ -117,10 +117,10 @@ def run_env(cache, task, copy):
     return env
 
 
-def hidden_test(cache, task, copy):
+def hidden_test(cache, task, copy, command='test'):
     shutil.copytree(HERE / 'tests' / task['id'], copy, dirs_exist_ok=True)
     try:
-        r = sh(task['test'], cwd=copy, env=run_env(cache, task, copy), check=False, timeout=900)
+        r = sh(task[command], cwd=copy, env=run_env(cache, task, copy), check=False, timeout=900)
     except subprocess.TimeoutExpired:
         return False, 'timeout'
     return r.returncode == 0, (r.stdout + r.stderr)[-1500:]
@@ -139,6 +139,8 @@ def verify(a):
         git(copy, 'checkout', '-q', '.')
         git(copy, 'apply', '--whitespace=nowarn', a.refs / f'{task["id"]}.patch')
         after, log2 = hidden_test(a.cache, task, copy)
+        if after and 'scale' in task:
+            after, log2 = hidden_test(a.cache, task, copy, 'scale')
         drop_build(task, copy)
         ok = not before and after
         bad += not ok
@@ -170,7 +172,8 @@ def claude_cmd(a, task, arm, model, copy, hook_log):
     settings_file = hook_log.with_suffix('.settings.json')
     settings_file.write_text(json.dumps(settings), encoding='utf-8')
     return ['claude', '-p', '--model', model, '--effort', 'medium', '--output-format', 'stream-json', '--verbose',
-            '--include-hook-events', '--no-session-persistence', '--max-budget-usd', '1.5',
+            '--include-hook-events', '--no-session-persistence', '--max-budget-usd', str(a.budget),
+            *(['--plugin-dir', str(a.rival)] if arm == 'rival' else []),
             '--setting-sources', 'project', '--strict-mcp-config', '--settings', str(settings_file),
             '--permission-mode', 'acceptEdits', '--tools', TOOLS, '--allowedTools', *allow]
 
@@ -263,7 +266,7 @@ def one_run(a, task, arm, model):
     copy = make_copy(a.cache, a.work, task)
     env = run_env(a.cache, task, copy)
     lean = a.skill_dir / 'scripts' / 'lean.py'
-    if arm != 'off':
+    if arm not in ('off', 'rival'):
         sh([sys.executable, lean, '--root', copy, 'install', '--target', 'CLAUDE.md',
             *(['--link', 'claude', '--copy'] if arm == 'on' else [])], cwd=copy)
     if arm == 'find':
@@ -303,9 +306,11 @@ def one_run(a, task, arm, model):
         db.close()
         m['hook_findings'] = json.loads(told[0]) if told else []
     check = sh([sys.executable, lean, '--root', copy, 'check'], cwd=copy, env=env, check=False).stdout
-    m['dup_similar'] = len(re.findall(r'^(DUP|SIMILAR) ', check, re.M))
+    m['dup_similar'] = len(re.findall(r'^(SAME|DUP|SIMILAR) ', check, re.M))
     m.update(diff_metrics(copy, task))
     m['passed'], m['test_tail'] = hidden_test(a.cache, task, copy)
+    # Large input under a time limit. The prompt does not mention size, so this is not part of `passed`.
+    m['scales'] = hidden_test(a.cache, task, copy, 'scale')[0] if m['passed'] and 'scale' in task else None
     drop_build(task, copy)
     return {'task': task['id'], 'arm': arm, 'model': model, 'size': task['size'], 'language': task['language'],
             'copy': str(copy), **m}
@@ -356,7 +361,7 @@ def run(a):
 
 # ---------------------------------------------------------------- report
 
-METRICS = ('passed', 'cost', 'total_tokens', *TOKENS, 'turns', 'seconds', 'added_code_lines', 'added_test_lines',
+METRICS = ('passed', 'scales', 'cost', 'total_tokens', *TOKENS, 'turns', 'seconds', 'added_code_lines', 'added_test_lines',
            'ccn_mean', 'ccn_max', 'dup_similar', 'reused', 'skill_triggered', 'find_calls', 'check_calls',
            'denied')
 RATIOS = ('cost', 'total_tokens', 'output', 'turns', 'seconds', 'added_code_lines', 'added_test_lines')
@@ -412,6 +417,8 @@ def main():
     ap.add_argument('--work', type=Path, default=DEFAULT_WORK, help='run copies and logs (default: %(default)s)')
     ap.add_argument('--refs', type=Path, help='verify: folder with <task>.patch reference solutions')
     ap.add_argument('--skill-dir', type=Path)
+    ap.add_argument('--rival', type=Path, help='plugin folder for the arm `rival`')
+    ap.add_argument('--budget', type=float, default=0.5, help='limit per session in US dollars (default: %(default)s)')
     ap.add_argument('--out', type=Path, help='results, one JSON line per run; finished runs are skipped')
     ap.add_argument('--tasks', type=lambda s: s.split(','), default=list(TASKS))
     ap.add_argument('--arms', type=lambda s: s.split(','), default=['off', 'on'])

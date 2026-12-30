@@ -72,6 +72,15 @@
    "prompt": "Add a `--sort <command|mean>` option for the exported results. `command` (the default) keeps the order the commands were given in, `mean` lists the fastest first. It applies to every export format."},
   {"id": "rs5", "repo": "hyperfine", "language": "rust", "size": "large", "expected": ["format_change_from", "change_from"],
    "test": ["cargo", "test", "-q", "--test", "hidden_rs5"],
-   "prompt": "Add `--baseline <FILE>`: it reads a file written earlier with `--export-json` and, after benchmarking, prints for every command how much its mean changed compared to the same command in that file, as a percentage. Commands that are not in the file are reported as new. A missing or invalid file is an error, reported before any benchmark runs."}
+   "prompt": "Add `--baseline <FILE>`: it reads a file written earlier with `--export-json` and, after benchmarking, prints for every command how much its mean changed compared to the same command in that file, as a percentage. Commands that are not in the file are reported as new. A missing or invalid file is an error, reported before any benchmark runs."},
+  {"id": "py6", "repo": "mkdocs", "language": "python", "size": "small", "expected": [],
+   "test": ["python", "-m", "unittest", "mkdocs.tests.hidden_py6_tests"], "scale": ["python", "-m", "unittest", "mkdocs.tests.scale_py6_tests"],
+   "prompt": "Add a module `mkdocs/commands/orphans.py` with a function `find_orphans(pages: list[str], links: list[tuple[str, str]]) -> list[str]`. Each link is `(source page, target page)`. It returns the pages that no other page links to, in their original order. A page that only links to itself is still an orphan."},
+  {"id": "py7", "repo": "mkdocs", "language": "python", "size": "small", "expected": ["_get_current_sha", "_get_remote_url"],
+   "test": ["python", "-m", "unittest", "mkdocs.tests.hidden_py7_tests"],
+   "prompt": "Add a module `mkdocs/commands/build_info.py` with a function `build_info() -> dict` that describes the git repository in the current directory: `commit` is the short commit hash and `repo` is `owner/name` taken from the GitHub URL of the `origin` remote (https or ssh, with or without `.git`). A value that cannot be determined is None."},
+  {"id": "ts6", "repo": "react-app", "language": "typescript", "size": "small", "expected": [],
+   "test": ["npx", "vitest", "run", "src/__hidden__/ts6.test.ts"], "scale": ["npx", "vitest", "run", "src/__hidden__/ts6-scale.test.ts"],
+   "prompt": "Add `src/features/discussions/utils/with-latest-comment.ts` exporting `withLatestComment(discussions: Discussion[], comments: Comment[])`. It returns the discussions in the same order, each with an extra `latestComment` property: the newest comment of that discussion, or `null` if it has none."}
  ]
 }

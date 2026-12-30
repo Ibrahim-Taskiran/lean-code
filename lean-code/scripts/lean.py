@@ -21,7 +21,7 @@ import extract as ex  # noqa: E402
 os.environ['NoDefaultCurrentDirectoryInExePath'] = '1'  # Windows: do not run a git.exe planted in the project
 
 VERSION = '0.2.0'
-SCHEMA = '3'
+SCHEMA = '4'
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_BYTES = 1_000_000
 SKIP_DIRS = {'node_modules', '.venv', 'venv', 'build', 'dist', '.git', 'target', 'bin', 'obj', '.lean-code',
@@ -36,6 +36,7 @@ K = W = 20
 EXACT_MIN = 50
 STRUCT_MIN = 78                # renamed copies and multi-file patterns
 PATTERN_FILES = 5
+BODY_MIN = 20                  # tokens in a function body before SAME reports it
 NOT_METHOD = "kind NOT IN ('method', 'member')"
 CONVENTION_FILES = 3           # a name defined in this many other files is a convention, not a duplicate
 COMMON_NAMES = set('main init run start stop setup teardown update render constructor tostring equals hashcode '
@@ -51,6 +52,9 @@ CREATE TABLE IF NOT EXISTS symbols (id INTEGER PRIMARY KEY, path TEXT, line INT,
                                     signature TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS tokens (token TEXT, symbol_id INT, w INT);
 CREATE TABLE IF NOT EXISTS fp (mode INT, hash INT, path TEXT, pos INT, line INT, eline INT);
+CREATE TABLE IF NOT EXISTS bodies (hash INT, path TEXT, line INT, eline INT, name TEXT, kind TEXT);
+CREATE INDEX IF NOT EXISTS ix_body ON bodies(hash);
+CREATE INDEX IF NOT EXISTS ix_body_path ON bodies(path);
 CREATE INDEX IF NOT EXISTS ix_sym_path ON symbols(path);
 CREATE INDEX IF NOT EXISTS ix_tok ON tokens(token);
 CREATE INDEX IF NOT EXISTS ix_tok_sym ON tokens(symbol_id);
@@ -111,7 +115,8 @@ def open_db(root):
     db.execute('PRAGMA busy_timeout=5000')
     db.executescript(DDL)
     if meta(db, 'schema') != SCHEMA:
-        db.executescript('DELETE FROM files; DELETE FROM symbols; DELETE FROM tokens; DELETE FROM fp; DELETE FROM meta;')
+        db.executescript('DELETE FROM files; DELETE FROM symbols; DELETE FROM tokens; DELETE FROM fp; '
+                         'DELETE FROM bodies; DELETE FROM meta;')
         set_meta(db, schema=SCHEMA)
     return db
 
@@ -199,6 +204,7 @@ def index(db, root):
             db.execute('DELETE FROM tokens WHERE symbol_id IN (SELECT id FROM symbols WHERE path=?)', (p,))
             db.execute('DELETE FROM symbols WHERE path=?', (p,))
             db.execute('DELETE FROM fp WHERE path=?', (p,))
+            db.execute('DELETE FROM bodies WHERE path=?', (p,))
             db.execute('DELETE FROM files WHERE path=?', (p,))
         for p, (st, h, text) in changed.items():
             db.execute('INSERT INTO files VALUES (?,?,?,?)', (p, st.st_mtime_ns, st.st_size, h))
@@ -211,6 +217,9 @@ def index(db, root):
                 toks.update({t: 2 for t in ex.ident_tokens(name)})
                 db.executemany('INSERT INTO tokens VALUES (?,?,?)', [(t, sid, w) for t, w in toks.items()])
             if not ex.is_generated(p, text):
+                if not is_test(p):
+                    db.executemany('INSERT INTO bodies VALUES (?,?,?,?,?,?)',
+                                   [(b[0], p, *b[1:5]) for b in ex.bodies(text, ex.family(p), syms.get(p, ()), BODY_MIN)])
                 for mode, fps in enumerate(ex.fingerprints(text, ex.family(p), K, W)):
                     db.executemany('INSERT INTO fp VALUES (?,?,?,?,?,?)', [(mode, h_, p, pos, l, e) for h_, pos, l, e in fps])
         db.executemany('UPDATE files SET mtime_ns=?, size=? WHERE path=?', touched)
@@ -321,6 +330,29 @@ def _similar(db, path, new_syms, seen):
     return out
 
 
+def _same(db, path, text, new):
+    """New functions whose body already exists in another file. Returns (report lines, [(other path, first, last line)])."""
+    out, spans = [], []
+    syms = db.execute('SELECT line, kind, name FROM symbols WHERE path=?', (path,)).fetchall()
+    own = {s[2] for s in syms}
+    for h, line, eline, name, kind, used in ex.bodies(text, ex.family(path), syms, BODY_MIN):
+        if (name, line) not in new or is_test(path):
+            continue
+        rows = db.execute('SELECT path, line, name, kind FROM bodies WHERE hash=? AND path != ? ORDER BY path, line', (h, path)).fetchall()
+        if len({r[0] for r in rows}) >= PATTERN_FILES - 1:
+            continue   # a project convention
+        for p2, l2, n2, k2 in rows:
+            if n2 == name and {kind, k2} & {'method', 'member'}:
+                continue   # polymorphism
+            theirs = {n for (n,) in db.execute('SELECT name FROM symbols WHERE path=?', (p2,))}
+            if (used & own & theirs) - {name, n2}:
+                continue   # the same text calls a different function in each file
+            out.append(f'SAME     {name} ({path}:{line}) = {n2} ({p2}:{l2})')
+            spans.append((p2, line, eline))
+            break
+    return out, spans
+
+
 def _extend(A, B, i, j):
     """Grow a K-token seed match at A[i], B[j] in both directions. Returns (start_a, start_b, length)."""
     while i > 0 and j > 0 and A[i - 1] == B[j - 1]:
@@ -375,10 +407,10 @@ def _dups(db, root, path, text, changed):
                 if not ok:
                     continue
                 if hot:
-                    out.append(f'PATTERN  {path}:{la[i]}-{la[i + n - 1]} ≈ {nfiles} files ({n} tokens, {label})')
+                    out.append((f'PATTERN  {path}:{la[i]}-{la[i + n - 1]} ≈ {nfiles} files ({n} tokens, {label})', la[i], '*'))
                 else:
-                    out.append(f'DUP      {path}:{la[i]}-{la[i + n - 1]} ≈ {p2}:{lb[j]}-{lb[j + n - 1]} '
-                               f'({n} tokens, {label})')
+                    out.append((f'DUP      {path}:{la[i]}-{la[i + n - 1]} ≈ {p2}:{lb[j]}-{lb[j + n - 1]} '
+                                f'({n} tokens, {label})', la[i], p2))
     return out
 
 
@@ -394,28 +426,32 @@ def _checkable(root, paths):
 
 
 def duplicates(db, root, paths, in_git):
-    """SIMILAR and DUP / PATTERN lines for paths from _checkable."""
+    """SAME, SIMILAR and DUP / PATTERN lines for paths from _checkable."""
     before = {p: {n for (n,) in db.execute('SELECT name FROM symbols WHERE path=?', (p,))} for p in paths}
     index(db, root)
-    sim, dup, seen = [], [], set()
+    same, sim, dup, seen = [], [], [], set()
     for p in paths:
         _, text = read_text(os.path.join(root, p))
         if text is None or ex.is_generated(p, text):
             continue
         changed = _changed_lines(root, p) if in_git else None
         base = git(root, 'show', f'HEAD:{p}') if in_git and changed is not None else None
-        new = []
-        for name, line in db.execute(f'SELECT name, line FROM symbols WHERE path=? AND {NOT_METHOD} ORDER BY line', (p,)):
+        new, methods = [], []
+        for name, line, method in db.execute(f'SELECT name, line, NOT ({NOT_METHOD}) FROM symbols WHERE path=? ORDER BY line', (p,)):
             if in_git:
                 is_new = (changed is None or line in changed) and \
                          (base is None or not re.search(r'\b%s\b' % re.escape(name), base))
             else:
                 is_new = name not in before[p]
             if is_new:
-                new.append((name, line))
-        sim += _similar(db, p, new, seen)
-        dup += _dups(db, root, p, text, changed)
-    return sim + dup
+                (methods if method else new).append((name, line))
+        lines, spans = _same(db, p, text, {*new, *methods})
+        same += lines
+        told = {s[1] for s in spans}
+        sim += _similar(db, p, [x for x in new if x[1] not in told], seen)
+        dup += [text_ for text_, a, p2 in _dups(db, root, p, text, changed)
+                if not any(p2 == q and first <= a <= last for q, first, last in spans)]
+    return same + sim + dup
 
 
 def cmd_check(a):
@@ -556,7 +592,7 @@ def main(argv=None):
     sub.add_parser('index', help='update the symbol index incrementally')
     p = sub.add_parser('find', help='search existing symbols; one argument per need')
     p.add_argument('queries', nargs='+')
-    p = sub.add_parser('check', help='report SIMILAR / DUP / PATTERN for changed files')
+    p = sub.add_parser('check', help='report SAME / SIMILAR / DUP / PATTERN for changed files')
     p.add_argument('files', nargs='*', help='default: files changed in git')
     sub.add_parser('hook', help='Stop hook: reads the event on stdin, speaks only on a new finding')
     a = ap.parse_args(argv)

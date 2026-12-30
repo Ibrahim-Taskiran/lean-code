@@ -1758,5 +1758,333 @@
   "report": "DUP      src/Identity.API/Quickstart/Consent/ConsentController.cs:135-156 ≈ src/Identity.API/Quickstart/Device/DeviceController.cs:115-136 (98 tokens, structural)",
   "label": "TP",
   "reason": "same consent processing in two controllers"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     insertNewIngredient (frontend/app/components/Domain/Recipe/RecipePage/RecipePageParts/RecipeParseDialog/ParseDialogReview.vue:78) = insertNewIngredient (frontend/app/composables/recipes/use-parse-ingredients-dialog.ts:422)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     handleCreateProvider (frontend/app/pages/admin/setup.vue:336) = handleCreateProvider (frontend/app/pages/group/index.vue:129)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     handleUpdateProvider (frontend/app/pages/admin/setup.vue:347) = handleUpdateProvider (frontend/app/pages/group/index.vue:140)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     handleDeleteProvider (frontend/app/pages/admin/setup.vue:358) = handleDeleteProvider (frontend/app/pages/group/index.vue:151)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     handleIsEditJson (frontend/app/pages/g/[groupSlug]/r/create/ai.vue:236) = handleIsEditJson (frontend/app/pages/g/[groupSlug]/r/create/html.vue:219)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     updateFoodAlias (frontend/app/pages/group/data/foods.vue:529) = updateUnitAlias (frontend/app/pages/group/data/units.vue:395)",
+  "label": "FP",
+  "reason": "small page handler over local state"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     editMeal (frontend/app/pages/household/mealplan/planner/edit.vue:204) = editMeal (frontend/app/pages/household/mealplan/planner/view.vue:113)",
+  "label": "FP",
+  "reason": "small page handler over local state"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     generate_id (mealie/alembic/versions/2026-05-18-16.27.05_2187537c52b8_add_table_for_ai_providers.py:55) = generate_id (mealie/alembic/versions/2026-10-15-20.11.05_a91720b8a7e7_add_ai_prompt_overrides.py:98)",
+  "label": "FP",
+  "reason": "migration files are self-contained on purpose"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     generate_id (mealie/alembic/versions/2026-10-31-16.43.22_071e03b4f851_backfill_missing_ai_provider_settings.py:24) = generate_id (mealie/alembic/versions/2026-05-18-16.27.05_2187537c52b8_add_table_for_ai_providers.py:55)",
+  "label": "FP",
+  "reason": "migration files are self-contained on purpose"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     _get_food (mealie/repos/repository_foods.py:29) = _get_unit (mealie/repos/repository_units.py:40)",
+  "label": "FP",
+  "reason": "one-line query on self.model in two repositories"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     wrap_headers_and_params (mealie/schema/group/ai_providers.py:63) = convert_extras_to_dict (mealie/schema/household/group_shopping_list.py:71)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     convert_extras_to_dict (mealie/schema/household/group_shopping_list.py:183) = wrap_headers_and_params (mealie/schema/group/ai_providers.py:63)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     convert_group_to_name (mealie/schema/household/household.py:93) = convert_household_to_name (mealie/schema/user/user.py:162)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     convert_extras_to_dict (mealie/schema/recipe/recipe.py:222) = wrap_headers_and_params (mealie/schema/group/ai_providers.py:63)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     convert_extras_to_dict (mealie/schema/recipe/recipe.py:359) = wrap_headers_and_params (mealie/schema/group/ai_providers.py:63)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     convert_extras_to_dict (mealie/schema/recipe/recipe_ingredient.py:81) = wrap_headers_and_params (mealie/schema/group/ai_providers.py:63)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     convert_households_to_slugs (mealie/schema/recipe/recipe_ingredient.py:248) = _household_slugs (mealie/schema/recipe/recipe_organizers.py:26)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     handleRemoveHeader (apps/browser-extension/src/ServerAddressPage.tsx:56) = handleRemoveHeader (apps/mobile/app/server-address.tsx:62)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     Spinner (apps/browser-extension/src/Spinner.tsx:3) = LoadingSpinner (apps/web/components/ui/spinner.tsx:3)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     byListPathName (apps/browser-extension/src/components/BookmarkLists.tsx:12) = byListPathName (apps/mobile/components/lists/list-picker.tsx:36)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     Badge (apps/browser-extension/src/components/ui/badge.tsx:32) = Badge (apps/web/components/ui/badge.tsx:31)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     CommandShortcut (apps/browser-extension/src/components/ui/command.tsx:113) = CommandShortcut (apps/web/components/ui/command.tsx:133)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     useDebounce (apps/browser-extension/src/components/ui/dynamic-popover.tsx:26) = useDebounce (packages/shared-react/hooks/use-debounce.ts:3)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     progressUpdate (apps/cli/src/commands/dump.ts:41) = progressUpdate (apps/cli/src/commands/migrate.ts:45)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     progressUpdate (apps/cli/src/commands/wipe.ts:35) = progressUpdate (apps/cli/src/commands/dump.ts:41)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     canAddBookmarks (apps/mobile/app/dashboard/lists/[slug]/index.tsx:112) = canRemoveFromList (apps/mobile/lib/bulkSelection.ts:72)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     onEndReached (apps/mobile/components/bookmarks/UpdatingBookmarkList.tsx:77) = onEndReached (apps/mobile/lib/useBookmarkSearchState.ts:105)",
+  "label": "FP",
+  "reason": "small handler over local hook state"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     errorCode (apps/mobile/lib/offlineSync.ts:164) = errorCode (apps/mobile/lib/pendingBookmarks.ts:192)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     formatNumber (apps/web/app/settings/stats/page.tsx:64) = formatNumber (apps/web/components/subscription/QuotaProgress.tsx:23)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     getBreakpointConfig (apps/web/components/dashboard/bookmarks/BookmarksGrid.tsx:81) = getBreakpointConfig (apps/web/components/dashboard/bookmarks/BookmarksGridSkeleton.tsx:14)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     filterByName (apps/web/components/dashboard/bookmarks/ManageListsModal.tsx:39) = filterByName (apps/web/components/dashboard/preview/BookmarkListsField.tsx:36)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     onError (apps/web/components/dashboard/bookmarks/ManageListsModal.tsx:83) = onError (apps/web/components/dashboard/preview/BookmarkListsField.tsx:57)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     toggle (apps/web/components/dashboard/bookmarks/ManageListsModal.tsx:135) = toggle (apps/web/components/dashboard/preview/BookmarkListsField.tsx:89)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     getStatusColor (apps/web/components/settings/ImportSessionCard.tsx:42) = getStatusColor (apps/web/components/settings/ImportSessionDetail.tsx:78)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     getStatusIcon (apps/web/components/settings/ImportSessionCard.tsx:63) = getStatusIcon (apps/web/components/settings/ImportSessionDetail.tsx:99)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     statusLabels (apps/web/components/settings/ImportSessionCard.tsx:92) = statusLabels (apps/web/components/settings/ImportSessionDetail.tsx:306)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     hint (apps/web/components/settings/ReadingSettings.tsx:56) = hint (apps/web/components/settings/UserOptions.tsx:108)",
+  "label": "FP",
+  "reason": "small closure over local state"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     DropdownMenuShortcut (apps/web/components/ui/dropdown-menu.tsx:174) = CommandShortcut (apps/browser-extension/src/components/ui/command.tsx:113)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     getRandomPort (packages/benchmarks/src/startContainers.ts:9) = getRandomPort (packages/e2e_tests/setup/startContainers.ts:9)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     addMonthsUtc (packages/e2e_tests/utils/stripe.ts:222) = addMonthsUtc (packages/trpc/lib/referrals.ts:108)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     stringBool (packages/plugins/queue-restate/src/env.ts:3) = stringBool (packages/shared/configSchema.ts:30)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
  }
 ]

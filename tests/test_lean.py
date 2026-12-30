@@ -183,7 +183,7 @@ class TestGit(Base):
         self.assertIn('src/ui/card.ts:2 Card', out)
 
     def test_check_dup_exact_and_only_changed_lines(self):
-        body = ORDERS_TS.replace('totalOrders', 'totalInvoices')
+        body = ORDERS_TS.replace('totalOrders', 'totalInvoices').replace('  return', '  log(sum);\n  return')
         write(self.root, 'src/api/invoices.ts', body)
         out = run(self.root, 'check', os.path.join(self.root, 'src/api/invoices.ts'))
         self.assertRegex(out, r'DUP      src/api/invoices\.ts:\d+-\d+ ≈ src/api/orders\.ts:\d+-\d+ \(\d+ tokens, exact\)')
@@ -192,11 +192,35 @@ class TestGit(Base):
         write(self.root, 'src/api/invoices.ts', body + '\nexport const X = 1;\n')
         self.assertNotIn('DUP', run(self.root, 'check'))  # old duplicate, untouched lines
 
+    def test_same_body_under_another_name(self):
+        write(self.root, 'src/new.ts', 'export const sumLines = (rows: Line[]): { n: number } => {'
+              + ORDERS_TS[ORDERS_TS.index('{') + 1:].replace('items', 'rows').replace('item', 'row').replace('sum', 'acc'))
+        write(self.root, 'tool.py', '''
+            def to_day(value, fmt="iso"):
+                bits = value.split("-")
+                return (int(bits[0]), int(bits[1]), int(bits[2]))
+        ''')
+        out = run(self.root, 'check')
+        self.assertIn('SAME     sumLines (src/new.ts:1) = totalOrders (src/api/orders.ts:2)', out)
+        self.assertIn('SAME     to_day (tool.py:2) = parse_date (src/utils/date.py:2)', out)
+        self.assertNotIn('DUP', out)   # one line per copy
+
+    def test_same_needs_equal_literals_members_and_helpers(self):
+        other = ORDERS_TS.replace('totalOrders', 'other')
+        write(self.root, 'src/a.ts', other.replace('/ 100)', '/ 10)'))
+        write(self.root, 'src/b.ts', other.replace('item.price', 'item.cost'))
+        write(self.root, 'src/c.py', 'def run_a(x):\n    return step(x, 1) + step(x, 2) + step(x, 3)\n\n\ndef step(a, b):\n    return a\n')
+        write(self.root, 'src/d.py', 'def run_b(x):\n    return step(x, 1) + step(x, 2) + step(x, 3)\n\n\ndef step(a, b):\n    return b\n')
+        write(self.root, 'src/e.ts', 'export const LIMIT = 5\nexport function real(items: Item[]) {\n' + ORDERS_TS[ORDERS_TS.index('{') + 1:])
+        out = run(self.root, 'check')
+        self.assertEqual([l for l in out.splitlines() if l.startswith('SAME')],
+                         ['SAME     real (src/e.ts:2) = totalOrders (src/api/orders.ts:2)'])
+
     def test_check_structural_dup(self):
-        renamed = ORDERS_TS.replace('item', 'row').replace('sum', 'acc').replace('totalOrders', 'f')
+        renamed = ORDERS_TS.replace('item', 'row').replace('sum', 'acc').replace('totalOrders', 'f').replace('100', 'x.n')
         long = renamed + renamed.replace('function f', 'function g')
         write(self.root, 'src/a.ts', long)
-        write(self.root, 'src/b.ts', long.replace('row', 'line').replace('acc', 'total'))
+        write(self.root, 'src/b.ts', long.replace('row', 'line').replace('acc', 'total').replace('x.n', 'y.n'))
         out = run(self.root, 'check', os.path.join(self.root, 'src/b.ts'))
         self.assertIn('structural', out)
 
