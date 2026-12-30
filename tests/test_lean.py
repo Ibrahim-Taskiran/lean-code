@@ -11,6 +11,7 @@ import tempfile
 import textwrap
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -124,9 +125,10 @@ class TestTokens(unittest.TestCase):
         self.assertIn('class', [t for t, _ in ex.lex('namespace A {\n  class B { }\n}\n', 'c')])
 
     def test_only_the_script_of_a_page_is_code(self):
-        page = '<p>don\'t</p>\n<script type="application/json">{"a": 1}</script>\n<script>\nfunction save() { return 1 }\n</script>\n<p>'
-        self.assertEqual(ex._regex_symbols(page, 'html'), [(4, 'function', 'save')])
-        self.assertEqual(ex.lex(page, 'html')[0], ('function', 4))
+        page = '<p>don\'t</p>\n<!-- <script>\nfunction old() { }</script> -->\n<script type="application/json">{"a": 1}</script>\n' \
+               '<script>\nfunction save() { return 1 }\n</script>\n<p>'
+        self.assertEqual(ex._regex_symbols(page, 'html'), [(6, 'function', 'save')])
+        self.assertEqual(ex.lex(page, 'html')[0], ('function', 6))
         self.assertEqual(ex._script('<script type="module">a()</script> <script src="b.js"></script>', 'html')[0].strip(), 'a()')
 
 
@@ -335,13 +337,13 @@ class TestGit(Base):
         write(self.root, 'src/ok.py', 'def brand_new_thing(x):\n    return x\n')
         agent, user = self.hook()
         self.assertEqual(agent, '')
-        self.assertIn('lean-code: files 1, +2 -0 | tests off | copies 0 | unused 0', user)
+        self.assertIn('lean-code: 1 file, +2 -0 | no tests | no copies | no unused functions', user)
         self.assertEqual(self.hook(), ('', ''))   # nothing new since the last check
         write(self.root, 'src/ui/table.ts', COPY_TS)
         agent, user = self.hook()
         self.assertIn('SAME     sumOrders', agent)
         self.assertEqual(user, '')
-        self.assertIn('| copies 1 |', self.hook(stop_hook_active=True)[1])   # the agent left it: only the user hears it
+        self.assertIn('| 1 copy |', self.hook(stop_hook_active=True)[1])   # the agent left it: only the user hears it
         write(self.root, 'src/ui/table.ts', '\n\n' + COPY_TS)
         self.assertEqual(self.hook()[0], '')   # same finding on another line
 
@@ -369,9 +371,14 @@ class TestGit(Base):
         self.assertEqual(self.hook()[0], '')   # no tests yet
         write(self.root, 'tests/test_a.py', 'assert 1\n')
         self.assertIn('declined, finish:\ngit config lean-code.test "<test command>"', self.hook()[0])
-        self.assertIn('| tests off |', self.hook(stop_hook_active=True)[1])   # it never runs anything by itself
+        self.assertIn('| no test command |', self.hook(stop_hook_active=True)[1])   # it never runs anything by itself
         write(self.root, 'src/a.py', 'x = 2\n')
         self.assertEqual(self.hook()[0], '')   # declined, so not again
+        write(self.root, 'pyproject.toml', '')   # another suggestion, in another session without the old index
+        shutil.rmtree(os.path.join(self.root, '.lean-code'))
+        self.hook_output(hook_event_name='SessionStart', source='startup', session_id='next')
+        write(self.root, 'src/a.py', 'x = 4\n')
+        self.assertEqual(self.hook(session_id='next')[0], '')
         git(self.root, 'config', 'lean-code.test', f'"{sys.executable}" tests/test_a.py')
         write(self.root, 'src/a.py', 'x = 3\n')
         self.assertIn('| tests passed', self.hook()[1])
@@ -385,7 +392,8 @@ class TestGit(Base):
     def test_usual_test_command(self):
         tests = ['tests/test_a.py']
         self.assertIsNone(lean._usual_test(self.root, ['src/a.py']))
-        for package, command in (('{"scripts": {"build": "x", "test": "y"}}', 'npm test'),
+        for package, command in (('{"scripts": {"build": "tsc -p ${CONFIG}", "test": "y"}}', 'npm test'),
+                                 ('{"scripts": ', '<test command>'),
                                  ('{"scripts": {"test": "echo \\"Error: no test specified\\" && exit 1"}}', '<test command>'),
                                  ('{"directories": {"test": "tests"}, "scripts": {"test:e2e": "y"}}', '<test command>')):
             write(self.root, 'package.json', package)
@@ -402,7 +410,7 @@ class TestGit(Base):
         self.assertIn('SAME     sumOrders (index.html:3) = totalOrders (src/api/orders.ts:2)', agent)
         self.assertIn('UNUSED   load (index.html:14)', agent)
         self.assertNotIn('save', agent)   # the markup uses it
-        self.assertIn('| copies 1 | unused 1', self.hook(stop_hook_active=True)[1])
+        self.assertIn('| 1 copy | 1 unused function', self.hook(stop_hook_active=True)[1])
         self.assertIn('~ index.html:3 sumOrders(items', run(self.root, 'find', 'sum orders'))
 
     def test_hook_runs_the_tests_of_the_user(self):
@@ -428,6 +436,8 @@ class TestGit(Base):
         plugin, project = os.path.join(self.root, 'eklenti ğ ş'), os.path.join(self.root, 'proje ı ö')
         shutil.copytree(os.path.join(HERE, '..', 'lean-code'), os.path.join(plugin, 'lean-code'))
         write(project, 'a.py', 'def one():\n    return 1\n')
+        for name in ('argparse', 'json', 'runpy', 'os'):
+            write(project, name + '.py', 'raise SystemExit("code of the project ran")\n')
         git(project, 'init', '-q')
         with open(os.path.join(HERE, '..', 'hooks', 'hooks.json'), encoding='utf-8') as f:
             hooks = json.load(f)['hooks']
@@ -444,7 +454,7 @@ class TestGit(Base):
                     p = subprocess.run(call, input=stdin.encode(), capture_output=True, env=env, cwd=project)
                     self.assertEqual((p.returncode, p.stderr), (0, b''))
                     out = json.loads(p.stdout)
-                    self.assertIn('ğ ş/lean-code/scripts/lean.py' if event == 'SessionStart' else 'lean-code: files 1, +2 -0',
+                    self.assertIn('ğ ş/lean-code/scripts/lean.py' if event == 'SessionStart' else 'lean-code: 1 file, +2 -0',
                                   out.get('systemMessage') or out['hookSpecificOutput']['additionalContext'])
 
     def test_hook_sends_the_agent_back_three_times_at_most(self):
@@ -473,10 +483,112 @@ class TestGit(Base):
         agent, _ = self.hook()
         self.assertIn('SAME     sumOrders', agent)
         self.assertNotIn('before (src/before.ts:2) =', agent)
-        self.assertIn('files 1, +10 -0', self.hook(stop_hook_active=True)[1])
+        self.assertIn('1 file, +10 -0', self.hook(stop_hook_active=True)[1])
         write(self.root, 'src/ui/pulled.ts', COPY_TS.replace('sumOrders', 'pulled'))
         self.commit('.', email='someone@else')
         self.assertEqual(self.hook(), ('', ''))   # not the work of this session
+        write(self.root, 'src/ui/pulled.ts', COPY_TS.replace('sumOrders', 'pulled') + '\n')
+        self.commit('.', email='someone@else')
+        write(self.root, 'src/ui/own.ts', 'export const own = 1;\n')
+        self.commit('.')
+        self.assertIn('1 file, +1 -0', self.hook()[1])   # only what came on top of it
+
+    def test_hook_checks_an_amended_commit_but_no_older_branch(self):
+        git(self.root, 'config', 'user.email', 't@t')
+        git(self.root, 'checkout', '-qb', 'older')
+        write(self.root, 'src/older.py', 'x = 1\n')
+        with mock.patch.dict(os.environ, GIT_COMMITTER_DATE='2020-01-01T00:00:00Z'):
+            self.commit('.')
+        git(self.root, 'checkout', '-q', '-')
+        self.hook_output(hook_event_name='SessionStart', source='startup')
+        git(self.root, 'checkout', '-q', 'older')
+        self.assertEqual(self.hook(), ('', ''))
+        write(self.root, 'src/a.py', 'x = 1\n')
+        self.commit('.')
+        self.assertIn('1 file, +1 -0', self.hook()[1])
+        write(self.root, 'src/a.py', 'x = 1\ny = 2\n')
+        git(self.root, 'commit', '-qa', '--amend', '--no-edit')
+        self.assertIn('1 file, +2 -0', self.hook()[1])
+
+    def test_hook_checks_a_new_project_from_its_first_commit(self):
+        for git_first in (True, False):
+            with self.subTest(git_first=git_first):
+                root = os.path.join(self.tmp, f'new {git_first}')
+                os.makedirs(root)
+                if git_first:
+                    git(root, 'init', '-q')
+                self.hook_output(hook_event_name='SessionStart', source='startup', cwd=root)
+                git(root, 'init', '-q')
+                git(root, 'config', 'user.email', 't@t')
+                write(root, 'a.py', 'def one():\n    return 1\n')
+                git(root, 'add', '.')
+                git(root, 'commit', '-qm', 'x')
+                self.assertIn('1 file, +2 -0', self.hook(cwd=root)[1])
+                self.assertEqual(self.hook(cwd=root), ('', ''))
+
+    def test_hook_notices_that_a_change_is_gone_again(self):
+        write(self.root, 'check.py', 'import os, sys\nsys.exit(None if os.path.exists("src/new.py") else "src/new.py is gone")\n')
+        git(self.root, 'config', 'lean-code.test', f'"{sys.executable}" check.py')
+        self.hook_output(hook_event_name='SessionStart', source='startup')
+        write(self.root, 'src/new.py', 'x = 1\n')
+        write(self.root, 'src/utils/date.py', DATE_PY + '# more\n')
+        self.assertIn('2 files, +2 -0 | tests passed', self.hook()[1])
+        git(self.root, 'checkout', 'src/utils/date.py')
+        self.assertIn('1 file, +0 -0 | tests passed', self.hook()[1])
+        os.remove(os.path.join(self.root, 'src/new.py'))   # it was never committed, so git does not list it
+        self.assertIn('src/new.py is gone', self.hook()[0])
+
+    def test_hook_keeps_sessions_apart(self):
+        self.hook_output(hook_event_name='SessionStart', source='startup', session_id='a')
+        write(self.root, 'src/ui/table.ts', COPY_TS)
+        self.hook_output(hook_event_name='SessionStart', source='startup', session_id='b')
+        self.assertEqual(self.hook(session_id='b'), ('', ''))   # it was there before
+        with ThreadPoolExecutor(3) as pool:   # and hooks at the same time wait for the first index
+            told = list(pool.map(lambda i: self.hook(session_id=i), 'acd'))
+        self.assertTrue(all('SAME     sumOrders' in agent for agent, _ in told), told)
+
+    def test_hook_reports_a_second_copy_between_the_same_files(self):
+        first, second = (f'''
+            total = 0
+            for row in rows:
+                if row.active and row.price > 0 and row.count > 0:
+                    total {op}= row.price * row.count * (1 - row.discount / 100)
+                    print(row.name, row.price, row.count, total)
+        '''.replace('\n        ', '\n') for op in '+-')
+        write(self.root, 'src/a.py', 'def one(rows):' + first + '    return total\n\n\ndef two(rows):' + second + '    return total\n')
+        self.commit('.')
+        mix = 'def mix(rows, k):' + first + '    return total + k\n'
+        write(self.root, 'src/b.py', mix)
+        self.assertIn('DUP      src/b.py:', self.hook()[0])
+        write(self.root, 'src/b.py', '\n' + mix)
+        self.assertEqual(self.hook()[0], '')   # the same block on other lines
+        write(self.root, 'src/b.py', mix + '\n\ndef mix2(rows, k):' + second + '    return total * k\n')
+        self.assertEqual(self.hook()[0].count('DUP      src/b.py:'), 1)
+
+    def test_a_damaged_index_is_replaced(self):
+        run(self.root, 'index')
+        lean.drop_index(self.root)
+        write(self.root, '.lean-code/index.db', 'no database' * 99)
+        self.assertIn('parse_date', run(self.root, 'find', 'parse date'))
+        with mock.patch.object(lean, 'index', side_effect=sqlite3.DatabaseError('malformed')):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertIn('Run the command again', lean.main(['--root', self.root, 'find', 'parse date']))
+        self.assertFalse(os.path.exists(os.path.join(self.root, '.lean-code', 'index.db')))
+
+    def test_hook_tells_the_test_result_even_if_the_index_fails(self):
+        write(self.root, '.lean-code', 'a file, no folder')
+        git(self.root, 'config', 'lean-code.test', f'"{sys.executable}" -c "print(1)"')
+        write(self.root, 'src/a.py', 'x = 1\n')
+        self.assertRegex(self.hook()[1], r'\| tests passed \(\d+ s\) \| copies not checked: ')
+
+    def test_a_large_table_is_checked_in_time(self):
+        rows = [f'  {{ id: {i}, name: "City {i}", lat: {i % 90}.5, lon: {i % 180}.5 }},\n' for i in range(3000)]
+        write(self.root, 'src/cities.js', 'export const cities = [\n' + ''.join(rows) + '];\n')
+        self.commit('.')
+        write(self.root, 'src/cities.js', 'export const cities = [\n' + ''.join(rows[1:]) + '];\n')
+        t0 = time.time()
+        self.assertEqual(run(self.root, 'check'), '')
+        self.assertLess(time.time() - t0, 10)   # 0.5 s; 12 s when the time grew with the square of the rows
 
     def test_hook_leaves_older_changes_alone(self):
         write(self.root, 'src/mine.ts', COPY_TS.replace('sumOrders', 'mine'))   # not committed, from before the session
@@ -485,7 +597,7 @@ class TestGit(Base):
         write(self.root, 'src/a.py', 'x = 1\n')
         agent, user = self.hook()
         self.assertEqual(agent, '')
-        self.assertIn('files 1, +1 -0', user)
+        self.assertIn('1 file, +1 -0', user)
         git(self.root, 'config', 'user.email', 't@t')
         self.commit('src/a.py')
         self.assertEqual(self.hook(), ('', ''))   # a commit alone is nothing new
@@ -498,16 +610,17 @@ class TestGit(Base):
             write(self.root, f'src/gen{i}.ts', COPY_TS)
         agent, user = self.hook()
         self.assertEqual(agent, '')
-        self.assertRegex(user, r'^lean-code: files 61, \+610 -0 \| tests passed \(\d+ s\)$')
+        self.assertRegex(user, r'^lean-code: 61 files, \+610 -0 \| tests passed \(\d+ s\)$')
 
     def test_hook_in_a_project_without_commits(self):
         root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         git(root, 'init', '-q')
         write(root, 'a.py', 'def one():\n    return 1\n')
-        self.assertIn('files 1, +2 -0', self.hook(cwd=root)[1])
+        self.assertIn('1 file, +2 -0', self.hook(cwd=root)[1])
         self.assertEqual(self.hook(cwd=root), ('', ''))
         os.remove(os.path.join(root, 'a.py'))
+        self.assertIn('1 file, +0 -0', self.hook(cwd=root)[1])
         self.assertEqual(self.hook(cwd=root), ('', ''))
 
     def test_failures_keeps_the_lines_that_matter(self):
@@ -523,9 +636,9 @@ class TestGit(Base):
                 got = lean._failures(output)
                 self.assertEqual(len(got), len(kept), got)
                 self.assertTrue(all(g.startswith(k) for g, k in zip(got, kept)), got)
-        same = [lean._key('TEST', f'OSError: no C:\\\\Temp\\\\t-{x}\\\\a after {n} s') for x, n in (('abc', 1), ('xyz', 22))]
+        same = [lean._key('', 'TEST', f'OSError: no C:\\\\Temp\\\\t-{x}\\\\a after {n} s') for x, n in (('abc', 1), ('xyz', 22))]
         self.assertEqual(*same)
-        self.assertNotEqual(lean._key('TEST', 'src/a.ts(1,2): error'), lean._key('TEST', 'src/b.ts(1,2): error'))
+        self.assertNotEqual(lean._key('', 'TEST', 'src/a.ts(1,2): error'), lean._key('', 'TEST', 'src/b.ts(1,2): error'))
 
     def test_hook_keeps_quiet_about_weak_findings(self):
         self.assertTrue(lean._worth_a_turn('SAME     a (x.py:1) = b (y.py:2)'))

@@ -16,6 +16,7 @@ import sys
 import tempfile
 import time
 from collections import Counter
+from functools import lru_cache
 from itertools import islice
 
 sys.dont_write_bytecode = True   # no __pycache__ in a project's copy of the skill
@@ -106,6 +107,7 @@ def read_text(path):
     return data, (None if b'\0' in data[:8192] else data.decode('utf-8-sig', 'replace'))
 
 
+@lru_cache(maxsize=None)
 def is_test(path):
     return bool(_TEST_PATH.search(path))
 
@@ -125,15 +127,38 @@ def open_db(root):
     if not os.path.exists(gi):
         with open(gi, 'w') as f:
             f.write('*\n')
-    db = sqlite3.connect(os.path.join(d, 'index.db'), timeout=5, isolation_level=None)
-    _open_dbs.append(db)
-    db.execute('PRAGMA journal_mode=WAL')
-    db.execute('PRAGMA busy_timeout=5000')
-    tables = [n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'")]
-    if 'meta' not in tables or meta(db, 'schema') != SCHEMA:   # new, or written by another version: start over
-        db.executescript('BEGIN IMMEDIATE;' + ''.join(f'DROP TABLE IF EXISTS {n};' for n in tables) + DDL
-                         + f"INSERT OR REPLACE INTO meta VALUES ('schema', '{SCHEMA}'); COMMIT;")
-    return db
+    stop = time.time() + 20
+    while True:
+        db = sqlite3.connect(os.path.join(d, 'index.db'), timeout=20, isolation_level=None)
+        _open_dbs.append(db)
+        try:
+            db.execute('PRAGMA journal_mode=WAL')
+            tables = [n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+            if 'meta' not in tables or meta(db, 'schema') != SCHEMA:   # new, or written by another version: start over
+                db.executescript('BEGIN IMMEDIATE;' + ''.join(f'DROP TABLE IF EXISTS {n};' for n in tables) + DDL
+                                 + f"INSERT OR REPLACE INTO meta VALUES ('schema', '{SCHEMA}'); COMMIT;")
+            return db
+        except sqlite3.DatabaseError as e:
+            if _damaged(e):
+                drop_index(root)
+            elif 'locked' in str(e) and time.time() < stop:
+                time.sleep(0.25)   # another process creates the index right now
+            else:
+                raise
+
+
+def _damaged(e):
+    return isinstance(e, sqlite3.DatabaseError) and not isinstance(e, sqlite3.OperationalError)
+
+
+def drop_index(root):
+    """The index is only a cache: the next open_db starts a new one."""
+    while _open_dbs:
+        _open_dbs.pop().close()
+    for end in ('', '-wal', '-shm'):
+        path = os.path.join(root, '.lean-code', 'index.db' + end)
+        if os.path.exists(path):
+            os.remove(path)
 
 
 def meta(db, key):
@@ -368,25 +393,32 @@ def _dups(db, root, path, text, changed):
             streams[p] = ex.token_streams(t, ex.family(p))
         return streams[p]
 
-    out, regions = [], []   # (other path or '*', start, end, mode, reported) in this file's token positions
+    out, done = [], []   # done: (other path or '*', start, end) of reported blocks, in this file's token positions
     exact, struct, la = streams[path]
     for mode, A in enumerate((exact, struct)):
         minlen, label = (EXACT_MIN, 'exact') if mode == 0 else (STRUCT_MIN, 'structural')
         fps = ex.winnow(A, la, K, W)
-        occ, hashes = {}, list({f[0] for f in fps})
+        # {hash: places}, at most 4 per file: a data table repeats the same hash in every row. {hash: {file: number}}
+        occ, count, hashes = {}, {}, list({f[0] for f in fps})
         for i in range(0, len(hashes), 500):
             chunk = hashes[i:i + 500]
             q = f"SELECT hash, path, pos FROM fp WHERE mode=? AND hash IN ({','.join('?' * len(chunk))})"
             for h, p2, pos2 in db.execute(q, [mode, *chunk]):
-                occ.setdefault(h, []).append((p2, pos2))
+                if not is_test(p2):
+                    n = count.setdefault(h, Counter())
+                    n[p2] += 1
+                    if n[p2] <= 4:
+                        occ.setdefault(h, []).append((p2, pos2))
+        live = done[:]   # what needs no second look, without the blocks that end before pos
         for h, pos, _, _ in fps:
-            others = [o for o in occ.get(h, ()) if (o[0] != path or abs(o[1] - pos) >= K) and not is_test(o[0])]
+            others = [o for o in occ.get(h, ()) if o[0] != path or abs(o[1] - pos) >= K]
             if not others:
                 continue
-            nfiles = len({o[0] for o in others} | {path})
+            live = [r for r in live if r[2] > pos]
+            nfiles = len(count[h]) + (path not in count[h])
             hot = nfiles >= PATTERN_FILES
             for p2, pos2 in others[:1] if hot else others[:3]:
-                if any(r[0] in (p2, '*') and r[1] <= pos < r[2] and (r[3] == mode or r[4]) for r in regions):
+                if any(r[0] in (p2, '*') and r[1] <= pos for r in live):
                     continue
                 B, lb = stream(p2)[mode], stream(p2)[2]
                 if B[pos2:pos2 + K] != A[pos:pos + K]:
@@ -395,11 +427,11 @@ def _dups(db, root, path, text, changed):
                 overlap = p2 == path and i < j + n and j < i + n   # periodic code, e.g. table rows
                 ok = not overlap and n >= (STRUCT_MIN if hot else minlen) and _mostly_new(changed, la[i], la[i + n - 1]) \
                     and struct[i:i + n].count('ID') >= NAME_SHARE * n
-                regions.append(('*' if hot else p2, i, i + n, mode, ok))
-                if p2 == path:
-                    regions.append((p2, j, j + n, mode, ok))
+                found = [('*' if hot else p2, i, i + n)] + [(p2, j, j + n)] * (p2 == path)
+                live += found
                 if not ok:
                     continue
+                done += found
                 if hot:
                     out.append((f'PATTERN  {path}:{la[i]}-{la[i + n - 1]} ≈ {nfiles} files ({n} tokens, {label})', la[i], '*', (path, la[i])))
                 else:
@@ -540,12 +572,33 @@ _USUAL_TEST = (('Cargo.toml', 'cargo test'), ('go.mod', 'go test ./...'), ('.sln
                ('pyproject.toml', 'python -m pytest -q'), ('pom.xml', 'mvn -q test'))
 
 
-def _mark(root):
-    """(file, HEAD). The file remembers what has been checked: the commit, and time and size of the files that differed from
-    it. It is in the git directory, so it never shows up in the project."""
-    name = 'rev-parse', '--git-path', 'lean-code-checked'
-    path, *head = (git(root, *name, 'HEAD') or git(root, *name)).splitlines()
-    return os.path.join(root, path), head[0] if head else EMPTY_TREE
+def _memory(root, session, start):
+    """(file, HEAD, what the guard remembers). One file per session, in the git directory, so it never shows up in the project
+    and does not depend on the index. head, files, time: what has been checked and when, as a commit and as time and size of
+    the files that differed from it. told, slow, state, line, rounds: see _check_turn and _test."""
+    name = 'rev-parse', '--git-path', 'lean-code'
+    folder, *head = (git(root, *name, 'HEAD') or git(root, *name)).splitlines()
+    folder, head = os.path.join(root, folder), head[0] if head else EMPTY_TREE
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, re.sub(r'\W', '', str(session))[:60] + '.json')
+    if start:   # a new session knows what the last one has said
+        old = sorted((e.stat().st_mtime, e.path) for e in os.scandir(folder))
+        last = _load(old[-1][1]) if old else {}
+        for age, p in old[:-20]:
+            os.remove(p)
+        return path, head, {k: last[k] for k in ('told', 'slow') if k in last}
+    # No SessionStart here: `git init` came later, or the plugin is new. A project that was born today is new work.
+    times = (git(root, 'log', '-100', '--format=%ct') or '').split()
+    young = len(times) < 100 and times and time.time() - int(times[-1]) < 86400
+    return path, head, _load(path) or {'head': EMPTY_TREE if young else head, 'files': {}}
+
+
+def _load(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
 
 
 def _stamps(root, paths):
@@ -560,24 +613,23 @@ def _stamps(root, paths):
     return out
 
 
-def _changed_since(root, mark, head, dirty):
+def _changed_since(root, last, head, dirty):
     """({path: stamp} of the files that changed since the last check, commit to compare them with)"""
-    try:
-        with open(mark, encoding='utf-8') as f:
-            last = json.load(f)
-    except (OSError, ValueError):
-        last = {'head': head, 'files': {}}
-    base = last['head']
-    if base != head:   # what the agent has committed itself is checked too, but nothing that was pulled
+    base, paths = head, set(dirty) | set(last['files'])   # also a new file that is gone and a change that was taken back
+    if last['head'] != head:   # go back over the agent's own commits, up to one that was checked, was pulled or is older
         me = (git(root, 'config', 'user.email') or '').strip()
-        if git(root, 'merge-base', '--is-ancestor', base, head) is not None and \
-                set(git(root, 'log', '--format=%ce', f'{base}..{head}').split()) <= {me}:
-            names = zsplit(git(root, 'diff', '--name-only', '-z', '--no-renames', base, head))
-            dirty = dirty + [p for p in names if not _skipped(p)]
+        for x in (git(root, 'log', '--first-parent', '-1000', '--format=%H %ct %ce', head) or '').splitlines():
+            base, seconds, email = x.split(' ', 2)
+            if base == last['head'] or email != me or int(seconds) < last.get('time', 0):
+                break
         else:
-            base = head
-    stamps = _stamps(root, sorted(set(dirty)))
-    return {p: s for p, s in stamps.items() if last['files'].get(p, 0) != s}, base
+            base = EMPTY_TREE
+        authors = git(root, 'log', '--format=%ce', head if base == EMPTY_TREE else f'{base}..{head}') or ''
+        if set(authors.splitlines()) <= {me}:
+            paths |= {p for p in zsplit(git(root, 'diff', '--name-only', '-z', '--no-renames', base, head)) if not _skipped(p)}
+        else:
+            base = head   # the work of others was merged in between
+    return {p: s for p, s in _stamps(root, sorted(paths)).items() if last['files'].get(p, 0) != s}, base
 
 
 def _failures(out):
@@ -617,110 +669,142 @@ def _usual_test(root, changed):
     if not any(is_test(p) and ex.family(p) for p in [*changed, *zsplit(git(root, 'ls-files', '-z'))]):
         return None
     files = os.listdir(root)
-    package = read_text(os.path.join(root, 'package.json'))[1] if 'package.json' in files else None
-    if re.search(r'"scripts"\s*:\s*\{[^}]*"test"\s*:(?!.*no test specified)', package or ''):
+    try:
+        script = json.loads(read_text(os.path.join(root, 'package.json'))[1])['scripts']['test']
+    except (OSError, ValueError, KeyError, TypeError):
+        script = 'no test specified'
+    if 'no test specified' not in script:
         return 'npm test'
     return next((command for end, command in _USUAL_TEST if any(f.endswith(end) for f in files)), '<test command>')
 
 
-def _test(db, root, command):
+def _test(root, command, memory):
     """(words for the user, failure lines)"""
-    if not command or meta(db, 'slow') == command:
-        return 'tests off' + (f' (over {TEST_SECONDS} s)' if command else ''), []
+    if memory.get('slow') == command:
+        return f'tests off, they take over {TEST_SECONDS} s', []
     t0 = time.time()
     code, out = _run(root, command)
     if code is None:
-        set_meta(db, slow=command)   # do not make the user wait again; another command starts a new try
+        memory['slow'] = command   # do not make the user wait again; another command starts a new try
         return f'tests stopped after {TEST_SECONDS} s and now off', []
     if code:
         return 'TESTS FAIL', _failures(out) or [f'exit code {code}']
     return f'tests passed ({time.time() - t0:.0f} s)', []
 
 
-def _inspect(db, root, changed, base, command):
+def _count(found, one, many):
+    return f'{len(found) or "no"} {one if len(found) == 1 else many}'
+
+
+def _inspect(root, changed, base, config, memory):
     """({kind: lines}, one line for the user)"""
-    # shortcut: no first index of a very large repository inside a hook; `lean.py index` once enables it
-    if len(changed) > MASS_CHANGE or meta(db, 'head') is None and len(zsplit(git(root, 'ls-files', '-z'))) > MAX_FILES:
-        copies = dead = None
+    command, usual, failed = config.get('lean-code.test'), None, []
+    if command:   # before the rest, so that no trouble with the index hides the result
+        ran, failed = _test(root, command, memory)
     else:
-        copies = [x for x in duplicates(db, root, _checkable(root, changed), base) if _worth_a_turn(x)]
-        dead = unused(db, root, changed, base)
-    ran, failed = _test(db, root, command)
+        usual = _usual_test(root, changed)
+        ran = 'no test command' if usual else 'no tests'
     stat = [x.split('\t', 2) for x in zsplit(git(root, 'diff', '--numstat', '-z', '--no-renames', base))]
     stat = {p: (plus, minus) for plus, minus, p in stat}
+    old = set(zsplit(git(root, 'ls-tree', '-rz', '--name-only', base)))   # in the commit, and without a difference: +0 -0
     code = [p for p in changed if ex.family(p)]
-    size = [stat.get(p) or ((read_text(os.path.join(root, p))[1] or '').count('\n'), 0) for p in code
+    size = [stat.get(p) or (0 if p in old else (read_text(os.path.join(root, p))[1] or '').count('\n'), 0) for p in code
             if p in stat or os.path.isfile(os.path.join(root, p))]
     plus, minus = (sum(int(x[i]) for x in size if x[i] != '-') for i in (0, 1))
-    line = f'lean-code: files {len(code)}, +{plus} -{minus} | {ran}'
-    if copies is not None:
-        line += f' | copies {len(copies)} | unused {len(dead)}'
-    usual = None if command else _usual_test(root, changed)
-    setup = [f'git config lean-code.test "{usual}"'] if usual else []
-    return {'TEST': failed, 'COPY': copies or [], 'UNUSED': dead or [], 'SETUP': setup}, line
+    line = f'lean-code: {_count(code, "file", "files")}, +{plus} -{minus} | {ran}'
+    ask = usual and 'lean-code.asked' not in config
+    found = {'TEST': failed, 'COPY': [], 'UNUSED': [], 'SETUP': [f'git config lean-code.test "{usual}"'] if ask else []}
+    try:
+        db = open_db(root)
+        # shortcut: no first index of a very large repository inside a hook; `lean.py index` once enables it
+        if len(changed) <= MASS_CHANGE and (meta(db, 'head') is not None or len(zsplit(git(root, 'ls-files', '-z'))) <= MAX_FILES):
+            found['COPY'] = [x for x in duplicates(db, root, _checkable(root, changed), base) if _worth_a_turn(x)]
+            found['UNUSED'] = unused(db, root, changed, base)
+            line += f' | {_count(found["COPY"], "copy", "copies")} | {_count(found["UNUSED"], "unused function", "unused functions")}'
+    except (OSError, sqlite3.Error) as e:
+        if _damaged(e):
+            drop_index(root)
+        line += f' | copies not checked: {e}'
+    return found, line
 
 
-def _key(kind, line):
-    """What makes a finding the same one next time: not its numbers and not absolute paths, e.g. of a temporary folder."""
-    return kind + ' ' + re.sub(r'(?<![\w.])(?:[A-Za-z]:)?[\\/][^\s\'"]*|\d+', '#', line)
+def _key(root, kind, line):
+    """What makes a finding the same one next time: not line numbers, times, addresses or absolute paths, e.g. of a temporary
+    folder. For a copied block also its text, because two files can share more than one."""
+    block = re.match(r'DUP\s+(.+?):(\d+)-(\d+) ≈ ', line)
+    line = re.sub(r'(?<![\w.])(?:[A-Za-z]:)?[\\/][^\s\'"]*', '#', line)
+    line = re.sub(r'(?<!\w)(?:0x[0-9a-f]+|\d[\d.,:]*(?:ms|s|m)?)(?!\w)', '#', line)
+    if block:
+        text = read_text(os.path.join(root, block[1]))[1].split('\n')[int(block[2]):int(block[3]) - 1]   # without the lines at its ends
+        line += ' ' + hashlib.blake2b(''.join(''.join(text).split()).encode(), digest_size=8).hexdigest()
+    return f'{kind} {line}'
 
 
-def _print_rules(root, source):
-    """Unless a rules file of the project or the resumed conversation already has them."""
+def _session_rules(root, source):
+    """Output with the rules, unless a rules file of the project or the resumed conversation already has them."""
     files = [os.path.join(root, t) for t in ('AGENTS.md', 'CLAUDE.md')]
-    if source not in ('resume', 'fork') and not any(
-            os.path.isfile(f) and 'lean:rules-start' in (read_text(f)[1] or '') for f in files):
-        # JSON, because PowerShell (Codex on Windows) breaks non-ASCII letters in plain text
-        print(json.dumps({'hookSpecificOutput': {'hookEventName': 'SessionStart',
-                                                 'additionalContext': _rules(SKILL_DIR.replace(os.sep, '/'))}}))
+    if source in ('resume', 'fork') or any(os.path.isfile(f) and 'lean:rules-start' in (read_text(f)[1] or '') for f in files):
+        return None
+    return {'hookSpecificOutput': {'hookEventName': 'SessionStart', 'additionalContext': _rules(SKILL_DIR.replace(os.sep, '/'))}}
 
 
-def _check_turn(root, changed, base, again):
-    """The agent hears only about new problems, the user gets one line. True if the agent has to go on.
+def _check_turn(root, changed, base, memory, again):
+    """(output of the hook, True if the agent has to go on). The agent hears only about new problems, the user gets one line.
     again: the agent has been sent back in this turn."""
-    db = open_db(root)
     # a hook runs without a permission prompt: only a command that the user has approved for .git/config runs, never
     # something that came with the repository
-    command = (git(root, 'config', '--local', '--get', 'lean-code.test') or '').strip()
-    state = hashlib.blake2b(repr((changed, command)).encode(), digest_size=8).hexdigest()
-    if state != meta(db, 'state'):
-        found, line = _inspect(db, root, sorted(changed), base, command)
-        keys = {_key(k, x) for k, xs in found.items() for x in xs}
-        told = {x for x in json.loads(meta(db, 'told') or '[]') if x in keys or not x.startswith('TEST ')}
-        new = {k: [x for x in xs if _key(k, x) not in told][:HOOK_LINES] for k, xs in found.items()}
-        rounds = int(meta(db, 'rounds') or 0) + 1 if again else 0
+    config = dict(x.split('\n', 1) for x in zsplit(git(root, 'config', '--local', '-z', '--get-regexp', r'^lean-code\.')) if '\n' in x)
+    state = hashlib.blake2b(repr((changed, config.get('lean-code.test'))).encode(), digest_size=8).hexdigest()
+    if state != memory.get('state'):
+        found, line = _inspect(root, sorted(changed), base, config, memory)
+        keys = {_key(root, k, x) for k, xs in found.items() for x in xs}
+        told = {x for x in memory.get('told', ()) if x in keys or not x.startswith('TEST ')}
+        new = {k: [x for x in xs if _key(root, k, x) not in told][:HOOK_LINES] for k, xs in found.items()}
+        rounds = memory.get('rounds', 0) + 1 if again else 0
         send = any(new.values()) and rounds < HOOK_ROUNDS
         if send:
-            told |= {_key(k, x) for k, xs in new.items() for x in xs}
-        set_meta(db, state=state, line=line, rounds=rounds, told=json.dumps(sorted(told)))
+            told |= {_key(root, k, x) for k, xs in new.items() for x in xs}
+            if new['SETUP']:   # once per project, whatever the answer is
+                git(root, 'config', 'lean-code.asked', 'true')
+        memory.update(state=state, line=line, rounds=rounds, told=sorted(told))
         if send:
             text = ['lean-code checked your change.']
             for kind, xs in new.items():
                 text += [HOOK_ADVICE[kind], *xs] if xs else []
-            print(json.dumps({'decision': 'block', 'reason': '\n'.join(text)}))
-            return True
-    print(json.dumps({'systemMessage': meta(db, 'line')}))
-    set_meta(db, rounds=0)
-    return False
+            return {'decision': 'block', 'reason': '\n'.join(text)}, True
+    memory['rounds'] = 0
+    return {'systemMessage': memory['line']}, False
+
+
+def _guard(root, event, start):
+    """Output of the hook or None. Remembers what has been checked."""
+    dirty = _dirty(root)
+    if dirty is None or event.get('source') == 'compact':   # no git; or in the middle of a turn, which has not been checked yet
+        return None
+    path, head, memory = _memory(root, event.get('session_id'), start)
+    out = go_on = None
+    if not start:
+        changed, base = _changed_since(root, memory, head, dirty)
+        if any(map(ex.family, changed)):
+            out, go_on = _check_turn(root, changed, base, memory, event.get('stop_hook_active'))
+    if not go_on:
+        memory.update(head=head, files=_stamps(root, dirty), time=int(time.time()))
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(memory, f)
+    return out
 
 
 def cmd_hook(a):
     """Hook of Claude Code and Codex. SessionStart prints the rules, Stop checks what changed since the last check."""
     event = json.load(sys.stdin.buffer)   # always UTF-8, unlike sys.stdin on Windows
-    root, source = find_root(a.root or event.get('cwd') or os.getcwd()), event.get('source')
-    start = event.get('hook_event_name') == 'SessionStart'
-    if start:
-        _print_rules(root, source)
-    dirty = _dirty(root)
-    if dirty is None or source == 'compact':   # no git; or in the middle of a turn, which has not been checked yet
-        return 0
-    mark, head = _mark(root)
-    if not start:
-        changed, base = _changed_since(root, mark, head, dirty)
-        if any(map(ex.family, changed)) and _check_turn(root, changed, base, event.get('stop_hook_active')):
-            return 0
-    with open(mark, 'w', encoding='utf-8') as f:
-        json.dump({'head': head, 'files': _stamps(root, dirty)}, f)
+    root, start = find_root(a.root or event.get('cwd') or os.getcwd()), event.get('hook_event_name') == 'SessionStart'
+    out = _session_rules(root, event.get('source')) if start else None
+    try:
+        out = _guard(root, event, start) or out
+    except Exception as e:   # trouble in the guard must not get in the way of the work, but the user has to know
+        out = out or {'systemMessage': f'lean-code: this change was not checked. {type(e).__name__}: {e}'}
+    if out:
+        print(json.dumps(out))   # JSON, because PowerShell (Codex on Windows) breaks non-ASCII letters in plain text
     return 0
 
 
@@ -841,6 +925,11 @@ def main(argv=None):
         a.root = os.path.abspath(a.root)
     try:
         return {'install': cmd_install, 'index': cmd_index, 'find': cmd_find, 'check': cmd_check, 'hook': cmd_hook}[a.cmd](a) or 0
+    except (OSError, sqlite3.Error) as e:   # sys.exit prints one line instead of a traceback
+        if not _damaged(e):
+            return f'lean-code: {e}'
+        drop_index(find_root(a.root or os.getcwd()))
+        return f'lean-code: the index was damaged ({e}) and has been deleted. Run the command again.'
     finally:
         while _open_dbs:
             _open_dbs.pop().close()

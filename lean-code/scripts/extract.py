@@ -42,7 +42,7 @@ def is_generated(path, text=''):
     return bool(_GENERATED.search(path) or _GENERATED_NOTE.search(text[:500]))
 
 
-_SCRIPT = re.compile(r'<script\b(?![^>]*\btype\s*=(?!\s*["\']?(?:module|[\w/-]*(?:javascript|babel|jsx|typescript))))[^>]*>'
+_SCRIPT = re.compile(r'<!--.*?-->|<script\b(?![^>]*\btype\s*=(?!\s*["\']?(?:module|[\w/-]*(?:javascript|babel|jsx|typescript))))[^>]*>'
                      r'(.*?)</script', re.S | re.I)
 
 
@@ -52,8 +52,9 @@ def _script(text, fam):
         return text, fam
     out, last = '', 0
     for m in _SCRIPT.finditer(text):
-        out += ('\n' * text.count('\n', last, m.start(1)) or ' ') + m.group(1)
-        last = m.end(1)
+        if m.group(1):   # None in a comment
+            out += ('\n' * text.count('\n', last, m.start(1)) or ' ') + m.group(1)
+            last = m.end(1)
     return out, 'js'
 
 
