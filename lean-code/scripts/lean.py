@@ -36,6 +36,7 @@ K = W = 20
 EXACT_MIN = 50
 STRUCT_MIN = 78                # renamed copies and multi-file patterns
 PATTERN_FILES = 5
+NAME_SHARE = 0.2               # share of names in a copied block; data tables are mostly literals and punctuation
 BODY_MIN = 20                  # tokens in a function body before SAME reports it
 NOT_METHOD = "kind NOT IN ('method', 'member')"
 CONVENTION_FILES = 3           # a name defined in this many other files is a convention, not a duplicate
@@ -302,8 +303,8 @@ def _changed_lines(root, path):
     return lines
 
 
-def _hits(changed, a, b):
-    return changed is None or any(a <= x <= b for x in changed)
+def _mostly_new(changed, a, b):
+    return changed is None or 2 * sum(a <= x <= b for x in changed) > b - a
 
 
 def _similar(db, path, new_syms, seen):
@@ -400,17 +401,18 @@ def _dups(db, root, path, text, changed):
                     continue   # stale index row or hash collision
                 i, j, n = _extend(A, B, pos, pos2)
                 overlap = p2 == path and i < j + n and j < i + n   # periodic code, e.g. table rows
-                ok = not overlap and n >= (STRUCT_MIN if hot else minlen) and _hits(changed, la[i], la[i + n - 1])
+                ok = not overlap and n >= (STRUCT_MIN if hot else minlen) and _mostly_new(changed, la[i], la[i + n - 1]) \
+                    and struct[i:i + n].count('ID') >= NAME_SHARE * n
                 regions.append(('*' if hot else p2, i, i + n, mode, ok))
                 if p2 == path:
                     regions.append((p2, j, j + n, mode, ok))
                 if not ok:
                     continue
                 if hot:
-                    out.append((f'PATTERN  {path}:{la[i]}-{la[i + n - 1]} ≈ {nfiles} files ({n} tokens, {label})', la[i], '*'))
+                    out.append((f'PATTERN  {path}:{la[i]}-{la[i + n - 1]} ≈ {nfiles} files ({n} tokens, {label})', la[i], '*', (path, la[i])))
                 else:
                     out.append((f'DUP      {path}:{la[i]}-{la[i + n - 1]} ≈ {p2}:{lb[j]}-{lb[j + n - 1]} '
-                                f'({n} tokens, {label})', la[i], p2))
+                                f'({n} tokens, {label})', la[i], p2, frozenset([(path, la[i]), (p2, lb[j])])))
     return out
 
 
@@ -449,8 +451,10 @@ def duplicates(db, root, paths, in_git):
         same += lines
         told = {s[1] for s in spans}
         sim += _similar(db, p, [x for x in new if x[1] not in told], seen)
-        dup += [text_ for text_, a, p2 in _dups(db, root, p, text, changed)
-                if not any(p2 == q and first <= a <= last for q, first, last in spans)]
+        for report, a, p2, key in _dups(db, root, p, text, changed):
+            if key not in seen and not any(p2 == q and first <= a <= last for q, first, last in spans):
+                seen.add(key)   # both files changed: report the pair once
+                dup.append(report)
     return same + sim + dup
 
 
@@ -479,6 +483,12 @@ def cmd_check(a):
     return 0
 
 
+def _worth_a_turn(report):
+    """Repeated blocks in one file and renamed blocks were not acted on in the benchmark (bench/results/ab.md)."""
+    places = re.findall(r'(\S+):\d+-\d+', report)
+    return not report.startswith('PATTERN') and (not places or (places[0] != places[-1] and report.endswith('exact)')))
+
+
 def cmd_hook(a):
     """Stop hook (Claude Code, Codex): silent unless the changed code has a duplicate that was not reported before."""
     event = json.load(sys.stdin)
@@ -494,7 +504,7 @@ def cmd_hook(a):
         return 0
     db = open_db(root)
     told = set(json.loads(meta(db, 'told') or '[]'))
-    keys = {re.sub(r':\d+(-\d+)?|\(\d+ tokens.*', '', x): x for x in duplicates(db, root, paths, True)}
+    keys = {re.sub(r':\d+(-\d+)?|\(\d+ tokens.*', '', x): x for x in duplicates(db, root, paths, True) if _worth_a_turn(x)}
     new = {k: x for k, x in keys.items() if k not in told}
     if new:
         set_meta(db, told=json.dumps(sorted(told | set(new))))
@@ -534,14 +544,48 @@ def _place(src, dest, copy):
     return f'{dest}: copied (re-run with --copy after updating the skill)'
 
 
+def _rules(skill_dir):
+    """The rules block of SKILL.md for an agent that finds the skill in skill_dir; None drops the search command."""
+    with open(os.path.join(SKILL_DIR, 'SKILL.md'), encoding='utf-8') as f:
+        lines = _RULES.search(f.read()).group(1).strip().splitlines()
+    if skill_dir is None:
+        lines = [x for x in lines if '<skill_dir>' not in x]
+    text = '\n'.join(lines).replace('<skill_dir>', skill_dir or '')
+    if os.name != 'nt':
+        text = text.replace('`python ', '`python3 ')
+    return f'<!-- lean:rules-start -->\n## Lean code\n{text}\n<!-- lean:rules-end -->\n'
+
+
+def _installed_at(root, user):
+    """Path of the skill without anything personal: a rules file is usually shared."""
+    for project_dir, user_dir in LINK_DEST.values():
+        place = user_dir if user else project_dir
+        if place and os.path.isfile(os.path.join(root, os.path.expanduser(place), 'lean-code', 'scripts', 'lean.py')):
+            return place.replace('~', '$HOME') + '/lean-code'
+    return None
+
+
+def cmd_rules(a):
+    """SessionStart hook of the plugin: print the rules, unless a rules file of the project already has them."""
+    root = find_root(a.root or os.getcwd())
+    for t in ('AGENTS.md', 'CLAUDE.md'):
+        path = os.path.join(root, t)
+        if os.path.isfile(path) and 'lean:rules-start' in (read_text(path)[1] or ''):
+            return 0
+    print(_rules(SKILL_DIR.replace(os.sep, '/')), end='')
+    return 0
+
+
 def cmd_install(a):
     root = a.root or find_root(os.getcwd())
-    with open(os.path.join(SKILL_DIR, 'SKILL.md'), encoding='utf-8') as f:
-        m = _RULES.search(f.read())
-    if not m:
-        print('install: rules markers not found in SKILL.md')
-        return 1
-    block = f'<!-- lean:rules-start -->\n## Lean code\n{m.group(1).strip()}\n<!-- lean:rules-end -->\n'
+    for tool in a.link or ():
+        proj, user = LINK_DEST[tool]
+        base = os.path.expanduser(user) if a.user else os.path.join(root, proj)
+        if a.user and not user:
+            print(f'{tool}: no known user-level path, use project level')
+            continue
+        print(_place(SKILL_DIR, os.path.join(base, 'lean-code'), a.copy))
+    block = _rules(_installed_at(root, a.user))
     if a.user and not a.target:
         targets = []  # user-level install: do not touch the current project's rules files
     else:
@@ -561,13 +605,6 @@ def cmd_install(a):
             with open(path, 'w', encoding='utf-8', newline='\n') as f:
                 f.write(new)
         print(f'rules: {t} {"updated" if new != old else "up to date"}')
-    for tool in a.link or ():
-        proj, user = LINK_DEST[tool]
-        base = os.path.expanduser(user) if a.user else os.path.join(root, proj)
-        if a.user and not user:
-            print(f'{tool}: no known user-level path, use project level')
-            continue
-        print(_place(SKILL_DIR, os.path.join(base, 'lean-code'), a.copy))
     print(f"tools: ctags={'yes' if ex.ctags_path() else 'no (regex fallback)'}")
     return 0
 
@@ -594,12 +631,14 @@ def main(argv=None):
     p.add_argument('queries', nargs='+')
     p = sub.add_parser('check', help='report SAME / SIMILAR / DUP / PATTERN for changed files')
     p.add_argument('files', nargs='*', help='default: files changed in git')
+    sub.add_parser('rules', help='SessionStart hook: print the rules for the agent')
     sub.add_parser('hook', help='Stop hook: reads the event on stdin, speaks only on a new finding')
     a = ap.parse_args(argv)
     if a.root:
         a.root = os.path.abspath(a.root)
     try:
-        return {'install': cmd_install, 'index': cmd_index, 'find': cmd_find, 'check': cmd_check, 'hook': cmd_hook}[a.cmd](a) or 0
+        return {'install': cmd_install, 'index': cmd_index, 'find': cmd_find, 'check': cmd_check, 'rules': cmd_rules,
+                'hook': cmd_hook}[a.cmd](a) or 0
     finally:
         while _open_dbs:
             _open_dbs.pop().close()

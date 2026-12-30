@@ -224,6 +224,18 @@ class TestGit(Base):
         out = run(self.root, 'check', os.path.join(self.root, 'src/b.ts'))
         self.assertIn('structural', out)
 
+    def test_dup_skips_data_tables_and_reports_a_pair_once(self):
+        row = "  'Key%d': ['a', 'b', 'c', 'd', 'e', 'f'],\n"
+        table = 'export const %s = {\n' + ''.join(row % i for i in range(9)) + '};\n'
+        write(self.root, 'src/t1.ts', table % 'CITIES')
+        write(self.root, 'src/t2.ts', table % 'PLACES')
+        self.assertEqual(run(self.root, 'check'), '')
+        block = ORDERS_TS.replace('totalOrders', 'one').replace('  return', '  log(sum);\n  return')
+        write(self.root, 'src/t1.ts', block)
+        write(self.root, 'src/t2.ts', block.replace('one', 'two').replace('log(sum)', 'log(0)'))
+        out = run(self.root, 'check')
+        self.assertEqual(sum('src/t1.ts' in l and 'src/t2.ts' in l for l in out.splitlines()), 1)
+
     def test_pattern_for_helper_copied_to_many_files(self):
         helper = ORDERS_TS + ORDERS_TS.replace('totalOrders', 'subTotal')
         for i in range(6):
@@ -241,6 +253,18 @@ class TestGit(Base):
         self.assertTrue(text.startswith('# Project\n'))
         self.assertEqual(text.count('lean:rules-start'), 1)
         self.assertIn('## Lean code\n- Before writing a helper', text)
+
+    def test_rules_name_a_path_the_agent_can_run(self):
+        out = run(self.root, 'rules')
+        self.assertIn('/scripts/lean.py" find', out)
+        self.assertNotIn('<skill_dir>', out)
+        run(self.root, 'install', '--target', 'CLAUDE.md')
+        with open(os.path.join(self.root, 'CLAUDE.md'), encoding='utf-8') as f:
+            self.assertNotIn('lean.py', f.read())   # the skill is not in the project
+        self.assertEqual(run(self.root, 'rules'), '')   # already in CLAUDE.md
+        run(self.root, 'install', '--target', 'CLAUDE.md', '--link', 'claude', '--copy')
+        with open(os.path.join(self.root, 'CLAUDE.md'), encoding='utf-8') as f:
+            self.assertIn('".claude/skills/lean-code/scripts/lean.py" find', f.read())
 
     def test_install_link_copy(self):
         out = run(self.root, 'install', '--link', 'claude', '--copy')
@@ -285,6 +309,13 @@ class TestGit(Base):
         self.assertIn('SIMILAR  formatDate', out['reason'])
         write(self.root, 'src/ui/table.ts', '\n\nexport function formatDate(d: Date): string {\n  return "";\n}\n')
         self.assertEqual(self.hook(), '')   # same finding on another line
+
+    def test_hook_keeps_quiet_about_weak_findings(self):
+        self.assertTrue(lean._worth_a_turn('SAME     a (x.py:1) = b (y.py:2)'))
+        self.assertTrue(lean._worth_a_turn('DUP      x.py:1-9 ≈ y.py:3-11 (60 tokens, exact)'))
+        self.assertFalse(lean._worth_a_turn('DUP      x.py:1-9 ≈ x.py:30-38 (60 tokens, exact)'))
+        self.assertFalse(lean._worth_a_turn('DUP      x.py:1-9 ≈ y.py:3-11 (90 tokens, structural)'))
+        self.assertFalse(lean._worth_a_turn('PATTERN  x.py:1-9 ≈ 7 files (90 tokens, exact)'))
 
     def test_check_reports_paths_it_cannot_check(self):
         self.assertIn('note: nope.py is not a file', run(self.root, 'check', 'nope.py'))

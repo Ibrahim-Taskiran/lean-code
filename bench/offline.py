@@ -65,7 +65,6 @@ def code_commits(repo, family, n):
 
 def replay(a, lean):
     lean.CHECK_TOTAL = 10 ** 6                       # measure every report, not the first 25
-    lean._lizard = lambda *args: []                  # CCN is not measured
     for repo in a.only or REPOS:
         result = []
         src = os.path.join(a.repos, repo)
@@ -90,7 +89,8 @@ def replay(a, lean):
             row['out'] = buf.getvalue().splitlines()
             result.append(row)
             print(repo, sha[:8], len(row['out']), row.get('error', ''), flush=True)
-        json.dump(result, open(os.path.join(a.work, f'replay-{repo}.json'), 'w', encoding='utf-8'), indent=1)
+            with open(os.path.join(a.work, f'replay-{repo}.json'), 'w', encoding='utf-8') as f:   # usable when stopped early
+                json.dump(result, f, indent=1)
 
 
 def span(line):

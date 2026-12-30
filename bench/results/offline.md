@@ -1,13 +1,14 @@
 # Offline measurement (no agent sessions)
 
-Script: `bench/offline.py`. Data: `find_cases.json` (120 needs with blind queries), `check_labels.json` (220 labelled
+Script: `bench/offline.py`. Data: `find_cases.json` (120 needs with blind queries), `check_labels.json` (261 labelled
 reports). Windows 11, Python 3.13, Universal Ctags 6.1.0. `dev` repositories were used for tuning, `test` repositories
-were not seen before the measurement.
+were not seen before the measurement. `fresh` repositories were cloned after the rules for `SAME` were final.
 
 | Set | Repositories (commit) |
 |---|---|
 | dev | pallets/click (fb0a8e1), alan2207/bulletproof-react (9506629), dotnet-architecture/eShopOnWeb (4da8212) |
 | test | encode/httpx (e347fb5), umami-software/umami (71b7be5), dotnet/eShop (f75cb1d) |
+| fresh | mealie-recipes/mealie (efc9de6), karakeep-app/karakeep (641b3e5), Kareadita/Kavita (7acdd6b) |
 
 ## `find`: is the needed helper in the first 8 hits? Target: 80%
 
@@ -36,6 +37,32 @@ History replay: 40 (dev) or 60 (test) recent commits per repository, each report
   Of those 10, 8 (methods, call sites, one-word names) are no longer reported. The rule after this change has not been
   measured on new repositories.
 - 16 of the 18 true `DUP` reports in httpx are deliberate sync/async mirrors. Counting them as false gives 21/60 (35%).
+
+### `SAME`: a function that repeats an existing one under any name
+
+Every function of the repository was treated as new.
+
+| Set | Reports | False alarms |
+|---|---|---|
+| fresh: mealie | 17 | 5 |
+| fresh: karakeep | 24 | 2 |
+| fresh: Kavita | 0 | 0 |
+| **fresh, total** | **41** | **7 (17%)** |
+
+- Target met. The false alarms are small handlers over local state and migration files (now skipped).
+- Two methods with the same name are not reported. Kavita, almost only classes, has 9 such pairs, so copies between
+  classes are found by `DUP` only, from 50 tokens.
+
+### Tried and left out: slow work inside loops
+
+A prototype looked for list searches, sorting, database and network calls inside loops. In umami, eShop and
+bulletproof-react 22 of 30 reports were false (73%): short or fixed lists, retry loops, batches that were already
+batched. Without knowing how large the data is, the text of the code is not enough. The rule for the agent stays.
+
+### Data tables
+
+On a private project a list of place names produced most of the `DUP` lines. A block now needs at least 20% names
+(not literals or punctuation). This removed half of the lines there and none of the 86 true `DUP` labels.
 
 ## Speed (v0.2, median of 5, new process)
 

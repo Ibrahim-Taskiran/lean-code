@@ -6,8 +6,8 @@
   ab.py run    --cache DIR --skill-dir DIR --out runs.jsonl [--arms off,rules] [--tasks a,b] [--models haiku,sonnet]
   ab.py report runs.jsonl [more.jsonl ...]
 
-Arms: off = nothing; on = skill folder + rules block; rules = rules block only; hook = rules + silent Stop hook;
-find = rules that name the `lean.py find` command + hook; rival = another plugin, loaded from --rival DIR.
+Arms: off = nothing; on = skill folder + rules block; rules = rules block only; plugin = this repository as a plugin
+(rules, search and guard); rival = another plugin, loaded from --rival DIR.
 """
 import argparse
 import csv
@@ -33,8 +33,6 @@ TASKS = {t['id']: t for t in CONFIG['tasks']}
 TOOLS = 'Bash,Read,Edit,Write,Glob,Grep,Skill'
 NOT_CODE = ['CLAUDE.md', 'AGENTS.md', '.claude', '.lean-code', 'node_modules', '*.lock', '*-lock.json']
 TEST_PATH = re.compile(r'(^|/)(tests?|__tests__)/|(^|/)test_|_tests?\.|\.test\.')
-FIND_RULE = ('- To search, run once for all needs: `python .lean-code/scripts/lean.py find "<3-5 name words>" ["<next need>"]`. '
-             'It lists matching symbols with path and line.\n<!-- lean:rules-end -->')
 TOKENS = ('input', 'output', 'cache_read', 'cache_creation')
 # Outside the user profile: Claude Code reads CLAUDE.md / .claude from every parent of the working directory.
 DEFAULT_WORK = Path(os.environ.get('PUBLIC') or '/tmp') / 'lean-ab'
@@ -153,9 +151,10 @@ def verify(a):
 # ---------------------------------------------------------------- one agent run
 
 def claude_cmd(a, task, arm, model, copy, hook_log):
-    skill = copy / ('.lean-code' if arm == 'find' else '.claude/skills/lean-code')
+    skill = a.skill_dir if arm == 'plugin' else copy / '.claude' / 'skills' / 'lean-code'
+    plugin = {'plugin': a.skill_dir.parent, 'rival': a.rival}.get(arm)
     fwd, back = skill.as_posix(), str(skill)
-    scripts = [f'{skill.relative_to(copy).as_posix()}/scripts/lean.py', f'{fwd}/scripts/lean.py',
+    scripts = ['.claude/skills/lean-code/scripts/lean.py', f'{fwd}/scripts/lean.py',
                f'{back}/scripts/lean.py', str(skill / 'scripts' / 'lean.py')]
     allow = ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Skill',
              'Bash(git status:*)', 'Bash(git diff:*)', 'Bash(git log:*)',
@@ -166,14 +165,11 @@ def claude_cmd(a, task, arm, model, copy, hook_log):
     log_py = (f'"{Path(sys.executable).as_posix()}" -c '
               f'"import sys;open(sys.argv[1],\'ab\').write(sys.stdin.buffer.read()+bytes([10]))" "{hook_log.as_posix()}"')
     settings = {'hooks': {'InstructionsLoaded': [{'hooks': [{'type': 'command', 'command': log_py}]}]}}
-    if arm in ('hook', 'find'):
-        lean = f'"{Path(sys.executable).as_posix()}" "{(a.skill_dir / "scripts" / "lean.py").as_posix()}" hook'
-        settings['hooks']['Stop'] = [{'hooks': [{'type': 'command', 'command': lean, 'timeout': 60}]}]
     settings_file = hook_log.with_suffix('.settings.json')
     settings_file.write_text(json.dumps(settings), encoding='utf-8')
     return ['claude', '-p', '--model', model, '--effort', 'medium', '--output-format', 'stream-json', '--verbose',
             '--include-hook-events', '--no-session-persistence', '--max-budget-usd', str(a.budget),
-            *(['--plugin-dir', str(a.rival)] if arm == 'rival' else []),
+            *(['--plugin-dir', str(plugin)] if plugin else []),
             '--setting-sources', 'project', '--strict-mcp-config', '--settings', str(settings_file),
             '--permission-mode', 'acceptEdits', '--tools', TOOLS, '--allowedTools', *allow]
 
@@ -266,14 +262,9 @@ def one_run(a, task, arm, model):
     copy = make_copy(a.cache, a.work, task)
     env = run_env(a.cache, task, copy)
     lean = a.skill_dir / 'scripts' / 'lean.py'
-    if arm not in ('off', 'rival'):
+    if arm in ('on', 'rules'):
         sh([sys.executable, lean, '--root', copy, 'install', '--target', 'CLAUDE.md',
             *(['--link', 'claude', '--copy'] if arm == 'on' else [])], cwd=copy)
-    if arm == 'find':
-        shutil.copytree(a.skill_dir / 'scripts', copy / '.lean-code' / 'scripts',
-                        ignore=shutil.ignore_patterns('__pycache__'))
-        rules = (copy / 'CLAUDE.md').read_text(encoding='utf-8')
-        (copy / 'CLAUDE.md').write_text(rules.replace('<!-- lean:rules-end -->', FIND_RULE), encoding='utf-8')
     git(copy, 'add', '-A')
     git(copy, 'commit', '-q', '--allow-empty', '-m', 'setup')
 

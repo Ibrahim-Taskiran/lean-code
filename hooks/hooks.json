@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "matcher": "startup|clear|compact",
+        "hooks": [
+          { "type": "command", "shell": "bash", "timeout": 15,
+            "command": "for p in python3 python py; do \"$p\" -c '' 2>/dev/null && exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/lean-code/scripts/lean.py\" rules; done; exit 0" }
+        ] }
+    ],
+    "Stop": [
+      { "hooks": [
+          { "type": "command", "shell": "bash", "timeout": 60,
+            "command": "for p in python3 python py; do \"$p\" -c '' 2>/dev/null && exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/lean-code/scripts/lean.py\" hook; done; exit 0" }
+        ] }
+    ]
+  }
+}
