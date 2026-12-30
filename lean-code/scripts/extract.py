@@ -5,7 +5,7 @@ import re
 import shutil
 import subprocess
 import unicodedata
-from collections import deque
+from collections import Counter, deque
 
 # ---------------------------------------------------------------- languages
 
@@ -371,6 +371,15 @@ def fingerprints(text, fam, k, w):
     """(exact, structural) fingerprint lists."""
     exact, struct, lines = token_streams(text, fam)
     return winnow(exact, lines, k, w), winnow(struct, lines, k, w)
+
+
+_NAME = re.compile(r'[^\W\d][\w$]*')
+
+
+def names(text, fam):
+    """{name: count} outside comments. Names inside strings count: templates, routes and exports use them there."""
+    toks = [t for t, _ in lex(text, fam, raw=True)] if fam else [text]
+    return Counter(n for t in toks for n in _NAME.findall(t))
 
 
 # ---------------------------------------------------------------- function bodies

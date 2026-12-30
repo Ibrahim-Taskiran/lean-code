@@ -9,10 +9,13 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', 'lean-code', 'scripts'))
+LEAN = os.path.join(HERE, '..', 'lean-code', 'scripts', 'lean.py')
+sys.path.insert(0, os.path.dirname(LEAN))
 import extract as ex  # noqa: E402
 import lean  # noqa: E402
 
@@ -262,13 +265,14 @@ class TestGit(Base):
         self.assertIn('## Lean code\n- Before writing a helper', text)
 
     def test_rules_name_a_path_the_agent_can_run(self):
-        out = run(self.root, 'rules')
+        out = json.loads(self.hook_output(hook_event_name='SessionStart', source='startup'))
+        out = out['hookSpecificOutput']['additionalContext']
         self.assertIn('/scripts/lean.py" find', out)
         self.assertNotIn('<skill_dir>', out)
         run(self.root, 'install', '--target', 'CLAUDE.md')
         with open(os.path.join(self.root, 'CLAUDE.md'), encoding='utf-8') as f:
             self.assertNotIn('lean.py', f.read())   # the skill is not in the project
-        self.assertEqual(run(self.root, 'rules'), '')   # already in CLAUDE.md
+        self.assertEqual(self.hook_output(hook_event_name='SessionStart', source='startup'), '')   # already in CLAUDE.md
         run(self.root, 'install', '--target', 'CLAUDE.md', '--link', 'claude', '--copy')
         with open(os.path.join(self.root, 'CLAUDE.md'), encoding='utf-8') as f:
             self.assertIn('".claude/skills/lean-code/scripts/lean.py" find', f.read())
@@ -297,25 +301,183 @@ class TestGit(Base):
         self.assertIn('SAME', run(sub, 'check'))
         self.assertIn('SAME', run(self.root, 'check', 'src/ui/table.ts'))  # relative to the root, not the cwd
 
-    def hook(self, **event):
-        script = os.path.join(HERE, '..', 'lean-code', 'scripts', 'lean.py')
-        p = subprocess.run([sys.executable, script, 'hook'], input=json.dumps({'cwd': self.root, **event}),
+    def hook_output(self, **event):
+        p = subprocess.run([sys.executable, LEAN, 'hook'], input=json.dumps({'cwd': self.root, **event}),
                            capture_output=True, text=True, encoding='utf-8')
         self.assertEqual((p.returncode, p.stderr), (0, ''))
         return p.stdout
 
+    def hook(self, **event):
+        """(what the agent is told, what the user sees) at the end of a turn"""
+        out = json.loads(self.hook_output(hook_event_name='Stop', **event) or '{}')
+        self.assertEqual('reason' in out, out.get('decision') == 'block')
+        return out.get('reason', ''), out.get('systemMessage', '')
+
+    def commit(self, *paths, email='t@t'):
+        git(self.root, 'add', *paths)
+        git(self.root, '-c', 'user.email=' + email, 'commit', '-qm', 'x')
+
     def test_hook_speaks_once_and_only_on_a_finding(self):
-        self.assertEqual(self.hook(), '')
+        self.assertEqual(self.hook(), ('', ''))
         self.assertFalse(os.path.exists(os.path.join(self.root, '.lean-code')))  # nothing changed: no index either
         write(self.root, 'src/ok.py', 'def brand_new_thing(x):\n    return x\n')
-        self.assertEqual(self.hook(), '')
+        agent, user = self.hook()
+        self.assertEqual(agent, '')
+        self.assertIn('lean-code: files 1, +2 -0 | tests off | copies 0 | unused 0', user)
+        self.assertEqual(self.hook(), ('', ''))   # nothing new since the last check
         write(self.root, 'src/ui/table.ts', COPY_TS)
-        self.assertEqual(self.hook(stop_hook_active=True), '')
-        out = json.loads(self.hook())
-        self.assertEqual(out['decision'], 'block')
-        self.assertIn('SAME     sumOrders', out['reason'])
+        agent, user = self.hook()
+        self.assertIn('SAME     sumOrders', agent)
+        self.assertEqual(user, '')
+        self.assertIn('| copies 1 |', self.hook(stop_hook_active=True)[1])   # the agent left it: only the user hears it
         write(self.root, 'src/ui/table.ts', '\n\n' + COPY_TS)
-        self.assertEqual(self.hook(), '')   # same finding on another line
+        self.assertEqual(self.hook()[0], '')   # same finding on another line
+
+    def test_hook_reports_functions_that_lost_their_last_use(self):
+        write(self.root, 'src/old.py', 'def one(x):\n    return x\n\n\ndef two(x):\n    return x\n\n\ndef three(x):\n    return x\n\n\n'
+                                       'def four(x):\n    return x\n\n\ndef five(x):\n    return five(x - 1)\n')
+        write(self.root, 'src/page.html', '<a onclick="three()">go</a>\n')
+        write(self.root, 'tests/test_old.py', 'from old import two\nassert two(1)\n')
+        write(self.root, 'src/app.py', 'from old import one, two, three, four, five\nprint(one(1), two(2), three(3), four(4), five(5))\n')
+        self.commit('.')
+        write(self.root, 'src/app.py', '# one(1) is no longer needed\nprint(1)\n')
+        write(self.root, 'src/new.py', 'from old import four\nprint(four(4))\n')
+        out = run(self.root, 'check').splitlines()
+        self.assertEqual(out, ['UNUSED   one (src/old.py:1)', 'UNUSED   two (src/old.py:5), only tests use it'])
+        self.assertIn('removed the last use', self.hook()[0])
+        real = lean.git
+        with mock.patch.object(lean, 'git', lambda root, *args: None if args[0] == 'grep' else real(root, *args)):
+            self.assertEqual(run(self.root, 'check'), '')   # a failed search proves nothing
+        os.remove(os.path.join(self.root, 'src/new.py'))
+        os.remove(os.path.join(self.root, 'src/app.py'))   # a deleted file removes uses too
+        self.assertIn('UNUSED   four (src/old.py:13)', run(self.root, 'check'))
+
+    def test_hook_runs_the_tests_of_the_user(self):
+        write(self.root, 'check.py', 'import sys\nprint("ok 1")\nif "bug" in open("src/a.py").read():\n'
+                                     '    sys.exit("src/a.py:7: AssertionError: 3 != 4")\n')
+        write(self.root, 'src/a.py', 'x = "bug"\n')
+        self.assertIn('git config lean-code.test "<your test command>"', self.hook()[1])   # never runs anything by itself
+        write(self.root, 'package.json', '{"scripts": {"test": "x"}}')
+        self.assertEqual(lean._usual_test(self.root), 'npm test')
+        write(self.root, 'package.json', '{"scripts": {"test": "echo \\"Error: no test specified\\" && exit 1"}}')
+        self.assertEqual(lean._usual_test(self.root), '<your test command>')
+        git(self.root, 'config', 'lean-code.test', f'"{sys.executable}" check.py')
+        write(self.root, 'src/a.py', 'x = "a bug"\n')
+        agent, _ = self.hook()
+        self.assertIn('src/a.py:7: AssertionError: 3 != 4', agent)
+        self.assertNotIn('ok 1', agent)
+        write(self.root, 'src/a.py', 'x = "the same bug"\n')
+        agent, user = self.hook(stop_hook_active=True)
+        self.assertEqual(agent, '')   # told before
+        self.assertIn('| TESTS FAIL |', user)
+        write(self.root, 'src/a.py', 'x = "fine"\n')
+        self.assertRegex(self.hook()[1], r'\| tests passed \(\d+ s\) \|')
+        write(self.root, 'src/a.py', 'x = "bug"\n')
+        self.assertIn('AssertionError', self.hook()[0])   # it was fixed in between, so it is new again
+
+    def test_hook_commands_of_the_plugin(self):
+        """Claude Code uses bash, Codex uses the shell of the user. Folder names with a space and with other letters work."""
+        plugin, project = os.path.join(self.root, 'eklenti ğ ş'), os.path.join(self.root, 'proje ı ö')
+        shutil.copytree(os.path.join(HERE, '..', 'lean-code'), os.path.join(plugin, 'lean-code'))
+        write(project, 'a.py', 'def one():\n    return 1\n')
+        git(project, 'init', '-q')
+        with open(os.path.join(HERE, '..', 'hooks', 'hooks.json'), encoding='utf-8') as f:
+            hooks = json.load(f)['hooks']
+        env = {**os.environ, 'CLAUDE_PLUGIN_ROOT': plugin}
+        for event in hooks:
+            hook, = hooks[event][0]['hooks']
+            calls = [('bash', '-c', hook['command'])]
+            if os.name == 'nt':
+                calls = [('powershell', '-NoProfile', '-Command', hook['commandWindows']), 'cmd /c "%s"' % hook['commandWindows']]
+            for call in calls:
+                with self.subTest(event=event, call=call[0] if os.name != 'nt' else call[:3]):
+                    write(project, 'a.py', f'def one():\n    return {time.time_ns()}\n')
+                    stdin = json.dumps({'cwd': project, 'hook_event_name': event, 'source': 'startup'}, ensure_ascii=False)
+                    p = subprocess.run(call, input=stdin.encode(), capture_output=True, env=env, cwd=project)
+                    self.assertEqual((p.returncode, p.stderr), (0, b''))
+                    out = json.loads(p.stdout)
+                    self.assertIn('ğ ş/lean-code/scripts/lean.py' if event == 'SessionStart' else 'lean-code: files 1, +2 -0',
+                                  out.get('systemMessage') or out['hookSpecificOutput']['additionalContext'])
+
+    def test_hook_sends_the_agent_back_three_times_at_most(self):
+        git(self.root, 'config', 'lean-code.test', f'"{sys.executable}" -c "import sys; sys.exit(\'error \' + open(\'src/a.py\').read())"')
+        told = []
+        for i, word in enumerate(('one', 'two', 'three', 'four')):
+            write(self.root, 'src/a.py', word)
+            told.append(bool(self.hook(stop_hook_active=i > 0)[0]))
+        self.assertEqual(told, [True, True, True, False])
+
+    def test_slow_tests_are_stopped_with_their_children(self):
+        t0 = time.time()
+        with mock.patch.object(lean, 'TEST_SECONDS', 1):
+            code, out = lean._run(self.root, f'"{sys.executable}" -c "import time; print(12, flush=True); time.sleep(60)"')
+        self.assertIsNone(code)
+        self.assertIn('12', out)
+        self.assertLess(time.time() - t0, 20)
+
+    def test_hook_checks_work_that_was_committed_in_the_session(self):
+        git(self.root, 'config', 'user.email', 't@t')
+        write(self.root, 'src/before.ts', COPY_TS.replace('sumOrders', 'before'))
+        self.commit('.')
+        self.hook_output(hook_event_name='SessionStart', source='startup')
+        write(self.root, 'src/ui/table.ts', COPY_TS)
+        self.commit('.')
+        agent, _ = self.hook()
+        self.assertIn('SAME     sumOrders', agent)
+        self.assertNotIn('before (src/before.ts:2) =', agent)
+        self.assertIn('files 1, +10 -0', self.hook(stop_hook_active=True)[1])
+        write(self.root, 'src/ui/pulled.ts', COPY_TS.replace('sumOrders', 'pulled'))
+        self.commit('.', email='someone@else')
+        self.assertEqual(self.hook(), ('', ''))   # not the work of this session
+
+    def test_hook_leaves_older_changes_alone(self):
+        write(self.root, 'src/mine.ts', COPY_TS.replace('sumOrders', 'mine'))   # not committed, from before the session
+        self.hook_output(hook_event_name='SessionStart', source='startup')
+        self.assertEqual(self.hook(), ('', ''))
+        write(self.root, 'src/a.py', 'x = 1\n')
+        agent, user = self.hook()
+        self.assertEqual(agent, '')
+        self.assertIn('files 1, +1 -0', user)
+        git(self.root, 'config', 'user.email', 't@t')
+        self.commit('src/a.py')
+        self.assertEqual(self.hook(), ('', ''))   # a commit alone is nothing new
+        write(self.root, 'src/mine.ts', '\n' + COPY_TS.replace('sumOrders', 'mine'))
+        self.assertIn('mine (src/mine.ts:3)', self.hook()[0])   # the agent went on with it
+
+    def test_hook_only_runs_the_tests_after_a_mass_change(self):
+        git(self.root, 'config', 'lean-code.test', f'"{sys.executable}" -c "print(1)"')
+        for i in range(lean.MASS_CHANGE + 1):
+            write(self.root, f'src/gen{i}.ts', COPY_TS)
+        agent, user = self.hook()
+        self.assertEqual(agent, '')
+        self.assertRegex(user, r'^lean-code: files 61, \+610 -0 \| tests passed \(\d+ s\)$')
+
+    def test_hook_in_a_project_without_commits(self):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        git(root, 'init', '-q')
+        write(root, 'a.py', 'def one():\n    return 1\n')
+        self.assertIn('files 1, +2 -0', self.hook(cwd=root)[1])
+        self.assertEqual(self.hook(cwd=root), ('', ''))
+        os.remove(os.path.join(root, 'a.py'))
+        self.assertEqual(self.hook(cwd=root), ('', ''))
+
+    def test_failures_keeps_the_lines_that_matter(self):
+        for tool, output, kept in (
+                ('unittest', 'test_ok (t.T) ... ok\n  File "C:\\\\x\\\\test_a.py", line 5, in test_total\n    self.assertEqual(4, 3)\n'
+                             'AssertionError: 4 != 3\nRan 2 tests in 0.1s', ['File', 'AssertionError: 4 != 3']),
+                ('go', '    add_test.go:9: got 4, want 3\n--- FAIL: TestAdd (0.00s)\n--- PASS: TestErrorOK (0.00s)\nok  \tx/errors\t0.1s',
+                 ['add_test.go:9: got 4, want 3', '--- FAIL: TestAdd (0.00s)']),
+                ('cargo', '   Compiling thiserror v2.0.21\nerror[E0599]: no method `x`\n  --> src/a.rs:59:26\n   |\n59 | a.x()', ['error', '--> src']),
+                ('vitest', ' \x1b[32m✓\x1b[39m shows an error 5ms\n × adds 4ms\nTests  1 failed | 3 passed (4)', ['× adds 4ms', 'Tests  1 failed']),
+                ('pytest', '0 failed, 3 passed\nsomething else', ['0 failed', 'something else'])):   # no failure named: the end
+            with self.subTest(tool):
+                got = lean._failures(output)
+                self.assertEqual(len(got), len(kept), got)
+                self.assertTrue(all(g.startswith(k) for g, k in zip(got, kept)), got)
+        same = [lean._key('TEST', f'OSError: no C:\\\\Temp\\\\t-{x}\\\\a after {n} s') for x, n in (('abc', 1), ('xyz', 22))]
+        self.assertEqual(*same)
+        self.assertNotEqual(lean._key('TEST', 'src/a.ts(1,2): error'), lean._key('TEST', 'src/b.ts(1,2): error'))
 
     def test_hook_keeps_quiet_about_weak_findings(self):
         self.assertTrue(lean._worth_a_turn('SAME     a (x.py:1) = b (y.py:2)'))
@@ -337,8 +499,7 @@ class TestGit(Base):
             self.assertEqual(json.load(f)['version'], lean.VERSION)
 
     def test_cli_subprocess_with_spaces(self):
-        script = os.path.join(HERE, '..', 'lean-code', 'scripts', 'lean.py')
-        r = subprocess.run([sys.executable, script, 'find', 'parse date'], cwd=self.root, capture_output=True,
+        r = subprocess.run([sys.executable, LEAN, 'find', 'parse date'], cwd=self.root, capture_output=True,
                            text=True, encoding='utf-8')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('parse_date', r.stdout)

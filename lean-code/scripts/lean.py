@@ -9,16 +9,20 @@ import json
 import os
 import re
 import shutil
+import signal
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
+from collections import Counter
 
 sys.dont_write_bytecode = True   # no __pycache__ in a project's copy of the skill
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extract as ex  # noqa: E402
 
 os.environ['NoDefaultCurrentDirectoryInExePath'] = '1'  # Windows: do not run a git.exe planted in the project
+os.environ['GIT_OPTIONAL_LOCKS'] = '0'   # a look at the changes must not get in the way of a commit
 
 VERSION = '1.0.0'
 SCHEMA = '4'
@@ -26,10 +30,18 @@ SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_BYTES = 1_000_000
 SKIP_DIRS = {'node_modules', '.venv', 'venv', 'build', 'dist', '.git', 'target', 'bin', 'obj', '.lean-code',
              '__pycache__', '.idea', '.vs', '.vscode', 'Library', 'Temp', '.godot', 'vendor', '.next', 'coverage'}
-FIND_PER_GROUP, FIND_TOTAL, CHECK_TOTAL, HOOK_TOTAL = 8, 25, 25, 8
+FIND_PER_GROUP, FIND_TOTAL, CHECK_TOTAL = 8, 25, 25
 HOOK_MAX_FILES = 5000
-HOOK_TEXT = ('lean-code: possible duplicates in your changes. If you wrote one and both do the same job, reuse the '
-             'existing code and delete yours; otherwise ignore the line and finish.')
+HOOK_ROUNDS = 3                # the guard sends the agent back at most this often per turn
+HOOK_ADVICE = {
+    'TEST': 'The project\'s tests fail. Fix what your change broke; if it failed before, say so and finish:',
+    'COPY': 'The project already has this code. If both do the same job, reuse it and delete yours; else leave it:',
+    'UNUSED': 'Your change removed the last use of this. Delete it, unless code outside this repository calls it:',
+}
+EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'   # git compares with it before the first commit
+HOOK_LINES = 12                # per kind of finding
+MASS_CHANGE = 60               # changed files; above it the guard only runs the tests, and check does not look for UNUSED
+TEST_SECONDS = 120
 K = W = 20
 # Winnowing catches every copy of K + W - 1 = 39 tokens; the limits are higher because short copies are mostly
 # framework boilerplate (measured, see bench/results/offline.md).
@@ -38,7 +50,9 @@ STRUCT_MIN = 78                # renamed copies and multi-file patterns
 PATTERN_FILES = 5
 NAME_SHARE = 0.2               # share of names in a copied block; data tables are mostly literals and punctuation
 BODY_MIN = 20                  # tokens in a function body before SAME reports it
-_TEST_PATH = re.compile(r'(^|/)(tests?|spec|specs|__tests__)/|(^|/)test_|_test\.|\.(?:test|spec|stories)\.|Tests?\.\w+$')
+_TEST_PATH = re.compile(
+    r'(^|/)(?:[\w.-]*[-_.])?(?:tests?|specs?|e2e|fixtures?|testdata|testutils?|mocks?)/|(^|/)__(?:tests|mocks)__/|'
+    r'(^|/)[\w.-]*Tests?/|(^|/)(?:test_|conftest\.)|[-_.](?:test|spec|stories|e2e)\.|Tests?\.\w+$')
 
 DDL = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
@@ -282,11 +296,9 @@ def cmd_find(a):
 
 # ---------------------------------------------------------------- check
 
-def _changed_lines(root, path):
-    """Set of changed line numbers vs HEAD, or None meaning 'whole file' (untracked / no git / no HEAD)."""
-    if git(root, 'cat-file', '-e', f'HEAD:{path}') is None:
-        return None
-    out = git(root, 'diff', '-U0', '--no-color', '--no-ext-diff', 'HEAD', '--', path)
+def _changed_lines(root, path, base):
+    """Set of line numbers that differ from the commit base, or None meaning 'whole file'."""
+    out = git(root, 'diff', '-U0', '--no-color', '--no-ext-diff', base, '--', path)
     if out is None:
         return None
     lines = set()
@@ -390,9 +402,10 @@ def _dups(db, root, path, text, changed):
 
 
 def _dirty(root):
-    """Changed and untracked files, or None outside git."""
+    """Changed files, or None outside git. New files only if they are code: the others mostly come from builds and test runs."""
     out = git(root, 'status', '--porcelain', '-z', '--untracked-files=all', '--no-renames')
-    return None if out is None else [e[3:] for e in zsplit(out)]
+    return None if out is None else [e[3:] for e in zsplit(out)
+                                     if not _skipped(e[3:]) and (e[:2] != '??' or ex.family(e[3:]))]
 
 
 def _checkable(root, paths):
@@ -400,8 +413,8 @@ def _checkable(root, paths):
                    and os.path.isfile(os.path.join(root, p))})
 
 
-def duplicates(db, root, paths, in_git):
-    """SAME and DUP / PATTERN lines for paths from _checkable."""
+def duplicates(db, root, paths, base):
+    """SAME and DUP / PATTERN lines for paths from _checkable. base: the commit to compare with, None outside git."""
     before = {p: {n for (n,) in db.execute('SELECT name FROM symbols WHERE path=?', (p,))} for p in paths}
     index(db, root)
     same, dup, seen = [], [], set()
@@ -409,13 +422,13 @@ def duplicates(db, root, paths, in_git):
         _, text = read_text(os.path.join(root, p))
         if text is None or ex.is_generated(p, text):
             continue
-        changed = _changed_lines(root, p) if in_git else None
-        base = git(root, 'show', f'HEAD:{p}') if in_git and changed is not None else None
+        old = git(root, 'show', f'{base}:{p}') if base else None
+        changed = None if old is None else _changed_lines(root, p, base)
         new = set()
         for name, line in db.execute('SELECT name, line FROM symbols WHERE path=?', (p,)):
-            if in_git:
+            if base:
                 is_new = (changed is None or line in changed) and \
-                         (base is None or not re.search(r'\b%s\b' % re.escape(name), base))
+                         (old is None or not re.search(r'\b%s\b' % re.escape(name), old))
             else:
                 is_new = name not in before[p]
             if is_new:
@@ -427,6 +440,54 @@ def duplicates(db, root, paths, in_git):
                 seen.add(key)
                 dup.append(report)
     return same + dup
+
+
+def unused(db, root, paths, base):
+    """UNUSED lines: functions that stay although the change removed their last use outside tests. Names are compared, not
+    meaning, so the same name anywhere else in the project counts as a use. db has to be up to date."""
+    if len(paths) > MASS_CHANGE:
+        return []
+
+    def now(p):
+        full = os.path.join(root, p)
+        return ex.names(read_text(full)[1] or '' if os.path.isfile(full) else '', ex.family(p))
+
+    # names in the changed files before and in all files read so far, by is_test(); {name: changed files that defined it}
+    lost, uses, seen, defined = Counter(), {False: Counter(), True: Counter()}, set(), {}
+    for p in paths:
+        seen.add(p)
+        uses[is_test(p)].update(now(p))
+        old = git(root, 'show', f'{base}:{p}')
+        if old is None or len(old) > MAX_BYTES or '\0' in old[:8192]:
+            continue
+        for _, _, name in ex._regex_symbols(old, ex.family(p)):
+            defined.setdefault(name, set()).add(p)
+        if not is_test(p):
+            lost.update(ex.names(old, ex.family(p)))
+    lost.subtract(uses[False])
+    gone, spots = [n for n, c in lost.items() if c > 0 and uses[False][n] < 2 and '$' not in n], []
+    for i in range(0, len(gone), 500):
+        chunk = gone[i:i + 500]
+        spots += [(p, line, name) for name, p, line in db.execute(
+            f"SELECT name, path, line FROM symbols WHERE name IN ({','.join('?' * len(chunk))}) GROUP BY name HAVING COUNT(*) = 1",
+            chunk) if defined.get(name, set()) == {p} & set(paths) and not is_test(p) and not ex.is_generated(p)]
+    # Read the files that have one of the names, a few at first: most names turn out to be in use, then the next search is
+    # shorter. No `git grep -o`, which would tell all at once: it takes minutes on files with very long lines.
+    for few in 20, 60, 180, 540, 0:
+        if not spots:
+            break
+        found = git(root, 'grep', '-IlwFz', '--untracked', '--no-recurse-submodules', '--no-color',
+                    *[x for *_, name in spots for x in ('-e', name)])
+        files = [p for p in zsplit(found) if p not in seen]
+        if found is None or (files and not few):
+            return []   # the search failed (it has to find at least the definitions), or there is too much to read
+        for p in sorted(files, key=is_test)[:few]:
+            seen.add(p)
+            uses[is_test(p)].update(now(p))
+        spots = [x for x in spots if uses[False][x[2]] < 2]   # one is the definition itself
+        if len(files) <= few:
+            break
+    return [f'UNUSED   {name} ({p}:{line})' + (', only tests use it' if uses[True][name] else '') for p, line, name in sorted(spots)]
 
 
 def cmd_check(a):
@@ -442,11 +503,10 @@ def cmd_check(a):
     elif dirty is None:
         print('check: pass the changed files (not a git repo)')
         return 2
-    paths = _checkable(root, paths)
-    if not paths:
+    if not any(ex.family(p) for p in paths):
         return 0
-    db = open_db(root)
-    out = duplicates(db, root, paths, dirty is not None)
+    db, base = open_db(root), None if dirty is None else 'HEAD'
+    out = duplicates(db, root, _checkable(root, paths), base) + (unused(db, root, paths, base) if base else [])
     for line in out[:CHECK_TOTAL]:
         print(line)
     if len(out) > CHECK_TOTAL:
@@ -460,27 +520,198 @@ def _worth_a_turn(report):
     return not report.startswith('PATTERN') and (not places or (places[0] != places[-1] and report.endswith('exact)')))
 
 
-def cmd_hook(a):
-    """Stop hook (Claude Code, Codex): silent unless the changed code has a duplicate that was not reported before."""
-    event = json.load(sys.stdin)
-    if event.get('stop_hook_active'):
-        return 0
-    root = find_root(a.root or event.get('cwd') or os.getcwd())
-    paths = _checkable(root, _dirty(root) or [])
-    if not paths:
-        return 0
+# ---------------------------------------------------------------- guard
+
+_ANSI = re.compile(r'\x1b\[[0-9;?]*[A-Za-z]')
+_FAIL = re.compile(r'\b(?:\w*error|fail(?:ed|ures?)?|panicked|\w*exception)\b|\b(?:expected|received|actual|left|right)\b ?:|'
+                   r'^(?:[×✕✖✗●]|E\s{2})|\bnot ok\b', re.I)
+_FINE = re.compile(r'^(?:[✓√✔]|ok\b|PASS\b|--- PASS|(?:Compiling|Checking|Downloaded)\b)|\.\.\. ok$|node_modules|site-packages|'
+                   r'python[\d.]*[\\/]lib[\\/]|[\\/]lib[\\/]python|\b0 (?:errors?|failed|failures?)\b(?!.*[1-9]\d* (?:error|fail))', re.I)
+_PLACE = re.compile(r'[\w.\\/\[\]-]+\.\w{1,6}(?:"?, line |:line |:|\()\d+')   # file and line, as most tools print it
+_USUAL_TEST = (('Cargo.toml', 'cargo test'), ('go.mod', 'go test ./...'), ('.sln', 'dotnet test'), ('.csproj', 'dotnet test'),
+               ('pyproject.toml', 'python -m pytest -q'), ('pom.xml', 'mvn -q test'))
+
+
+def _mark(root):
+    """(file, HEAD). The file remembers what has been checked: the commit, and time and size of the files that differed from
+    it. It is in the git directory, so it never shows up in the project."""
+    name = 'rev-parse', '--git-path', 'lean-code-checked'
+    path, *head = (git(root, *name, 'HEAD') or git(root, *name)).splitlines()
+    return os.path.join(root, path), head[0] if head else EMPTY_TREE
+
+
+def _stamps(root, paths):
+    """{path: [time, size]}, None for a deleted file"""
+    out = {}
+    for p in paths:
+        try:
+            st = os.stat(os.path.join(root, p))
+            out[p] = [st.st_mtime_ns, st.st_size]
+        except OSError:
+            out[p] = None
+    return out
+
+
+def _changed_since(root, mark, head, dirty):
+    """({path: stamp} of the files that changed since the last check, commit to compare them with)"""
+    try:
+        with open(mark, encoding='utf-8') as f:
+            last = json.load(f)
+    except (OSError, ValueError):
+        last = {'head': head, 'files': {}}
+    base = last['head']
+    if base != head:   # what the agent has committed itself is checked too, but nothing that was pulled
+        me = (git(root, 'config', 'user.email') or '').strip()
+        if git(root, 'merge-base', '--is-ancestor', base, head) is not None and \
+                set(git(root, 'log', '--format=%ce', f'{base}..{head}').split()) <= {me}:
+            names = zsplit(git(root, 'diff', '--name-only', '-z', '--no-renames', base, head))
+            dirty = dirty + [p for p in names if not _skipped(p)]
+        else:
+            base = head
+    stamps = _stamps(root, sorted(set(dirty)))
+    return {p: s for p, s in stamps.items() if last['files'].get(p, 0) != s}, base
+
+
+def _failures(out):
+    """The lines of a test run that name a failure, plus the file:line next to them."""
+    lines = [x.strip()[:200] for x in _ANSI.sub('', out).splitlines() if x.strip()]
+    bad = [bool(_FAIL.search(x)) and not _FINE.search(x) for x in lines]
+    keep = [x for i, x in enumerate(lines)
+            if bad[i] or (_PLACE.search(x) and not _FINE.search(x) and any(bad[max(0, i - 3):i + 4]))]
+    return list(dict.fromkeys(keep)) or lines[-HOOK_LINES:]
+
+
+def _run(root, command):
+    """(exit code, end of the output) of a shell command; the code is None if it was stopped after TEST_SECONDS."""
+    env = {k: v for k, v in os.environ.items() if k.lower() != 'nodefaultcurrentdirectoryinexepath'}   # set above for git
+    env.update(CI='1', NO_COLOR='1')   # CI: test runners must not wait for changes
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))   # so that `finally` also runs when the hook is stopped
+    with tempfile.TemporaryFile() as f:   # not a pipe: it would stay open as long as any child process lives
+        p = subprocess.Popen(command, shell=True, cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=f,
+                             stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            code = p.wait(TEST_SECONDS)
+        except subprocess.TimeoutExpired:
+            code = None
+        finally:
+            if p.poll() is None:
+                if os.name == 'nt':
+                    subprocess.run(['taskkill', '/T', '/F', '/PID', str(p.pid)], capture_output=True)
+                else:
+                    os.killpg(p.pid, signal.SIGKILL)
+                p.wait()
+        f.seek(0)
+        return code, f.read()[-MAX_BYTES:].decode('utf-8', 'replace')
+
+
+def _usual_test(root):
+    """A suggestion for the user; it is never run by itself."""
+    files = os.listdir(root)
+    package = read_text(os.path.join(root, 'package.json'))[1] if 'package.json' in files else None
+    if re.search(r'"test"\s*:(?!.*no test specified)', package or ''):
+        return 'npm test'
+    return next((command for end, command in _USUAL_TEST if any(f.endswith(end) for f in files)), '<your test command>')
+
+
+def _test(db, root, command):
+    """(words for the user, failure lines)"""
+    if not command or meta(db, 'slow') == command:
+        return 'tests off' + (f' (over {TEST_SECONDS} s)' if command else ''), []
+    t0 = time.time()
+    code, out = _run(root, command)
+    if code is None:
+        set_meta(db, slow=command)   # do not make the user wait again; another command starts a new try
+        return f'tests stopped after {TEST_SECONDS} s and now off', []
+    if code:
+        return 'TESTS FAIL', _failures(out) or [f'exit code {code}']
+    return f'tests passed ({time.time() - t0:.0f} s)', []
+
+
+def _inspect(db, root, changed, base):
+    """({kind: lines}, one line for the user)"""
+    # a hook runs without a permission prompt: only a command that the user has put into .git/config runs, never something
+    # that came with the repository
+    command = (git(root, 'config', '--local', '--get', 'lean-code.test') or '').strip()
     # shortcut: no first index of a very large repository inside a hook; `lean.py index` once enables it
-    if not os.path.exists(os.path.join(root, '.lean-code', 'index.db')) and \
-            len(zsplit(git(root, 'ls-files', '-z'))) > HOOK_MAX_FILES:
-        return 0
+    if len(changed) > MASS_CHANGE or meta(db, 'head') is None and len(zsplit(git(root, 'ls-files', '-z'))) > HOOK_MAX_FILES:
+        copies = dead = None
+    else:
+        copies = [x for x in duplicates(db, root, _checkable(root, changed), base) if _worth_a_turn(x)]
+        dead = unused(db, root, changed, base)
+    ran, failed = _test(db, root, command)
+    stat = [x.split('\t', 2) for x in zsplit(git(root, 'diff', '--numstat', '-z', '--no-renames', base))]
+    stat = {p: (plus, minus) for plus, minus, p in stat}
+    code = [p for p in changed if ex.family(p)]
+    size = [stat.get(p) or ((read_text(os.path.join(root, p))[1] or '').count('\n'), 0) for p in code
+            if p in stat or os.path.isfile(os.path.join(root, p))]
+    plus, minus = (sum(int(x[i]) for x in size if x[i] != '-') for i in (0, 1))
+    line = f'lean-code: files {len(code)}, +{plus} -{minus} | {ran}'
+    if copies is not None:
+        line += f' | copies {len(copies)} | unused {len(dead)}'
+    if not command and not meta(db, 'hinted'):
+        line += f'\nTo run your tests after each change: git config lean-code.test "{_usual_test(root)}"'
+        set_meta(db, hinted='1')
+    return {'TEST': failed, 'COPY': copies or [], 'UNUSED': dead or []}, line
+
+
+def _key(kind, line):
+    """What makes a finding the same one next time: not its numbers and not absolute paths, e.g. of a temporary folder."""
+    return kind + ' ' + re.sub(r'(?<![\w.])(?:[A-Za-z]:)?[\\/][^\s\'"]*|\d+', '#', line)
+
+
+def _print_rules(root, source):
+    """Unless a rules file of the project or the resumed conversation already has them."""
+    files = [os.path.join(root, t) for t in ('AGENTS.md', 'CLAUDE.md')]
+    if source not in ('resume', 'fork') and not any(
+            os.path.isfile(f) and 'lean:rules-start' in (read_text(f)[1] or '') for f in files):
+        # JSON, because PowerShell (Codex on Windows) breaks non-ASCII letters in plain text
+        print(json.dumps({'hookSpecificOutput': {'hookEventName': 'SessionStart',
+                                                 'additionalContext': _rules(SKILL_DIR.replace(os.sep, '/'))}}))
+
+
+def _check_turn(root, changed, base, again):
+    """The agent hears only about new problems, the user gets one line. True if the agent has to go on.
+    again: the agent has been sent back in this turn."""
     db = open_db(root)
-    told = set(json.loads(meta(db, 'told') or '[]'))
-    keys = {re.sub(r':\d+(-\d+)?|\(\d+ tokens.*', '', x): x for x in duplicates(db, root, paths, True) if _worth_a_turn(x)}
-    new = {k: x for k, x in keys.items() if k not in told}
-    if new:
-        set_meta(db, told=json.dumps(sorted(told | set(new))))
-        lines = list(new.values())[:HOOK_TOTAL]
-        print(json.dumps({'decision': 'block', 'reason': HOOK_TEXT + '\n' + '\n'.join(lines)}))
+    state = hashlib.blake2b(repr(changed).encode(), digest_size=8).hexdigest()
+    if state != meta(db, 'state'):
+        found, line = _inspect(db, root, sorted(changed), base)
+        keys = {_key(k, x) for k, xs in found.items() for x in xs}
+        told = {x for x in json.loads(meta(db, 'told') or '[]') if x in keys or not x.startswith('TEST ')}
+        new = {k: [x for x in xs if _key(k, x) not in told][:HOOK_LINES] for k, xs in found.items()}
+        rounds = int(meta(db, 'rounds') or 0) + 1 if again else 0
+        send = any(new.values()) and rounds < HOOK_ROUNDS
+        if send:
+            told |= {_key(k, x) for k, xs in new.items() for x in xs}
+        set_meta(db, state=state, line=line, rounds=rounds, told=json.dumps(sorted(told)))
+        if send:
+            text = ['lean-code checked your change.']
+            for kind, xs in new.items():
+                text += [HOOK_ADVICE[kind], *xs] if xs else []
+            print(json.dumps({'decision': 'block', 'reason': '\n'.join(text)}))
+            return True
+    print(json.dumps({'systemMessage': meta(db, 'line')}))
+    set_meta(db, rounds=0)
+    return False
+
+
+def cmd_hook(a):
+    """Hook of Claude Code and Codex. SessionStart prints the rules, Stop checks what changed since the last check."""
+    event = json.load(sys.stdin.buffer)   # always UTF-8, unlike sys.stdin on Windows
+    root, source = find_root(a.root or event.get('cwd') or os.getcwd()), event.get('source')
+    start = event.get('hook_event_name') == 'SessionStart'
+    if start:
+        _print_rules(root, source)
+    dirty = _dirty(root)
+    if dirty is None or source == 'compact':   # no git; or in the middle of a turn, which has not been checked yet
+        return 0
+    mark, head = _mark(root)
+    if not start:
+        changed, base = _changed_since(root, mark, head, dirty)
+        if any(map(ex.family, changed)) and _check_turn(root, changed, base, event.get('stop_hook_active')):
+            return 0
+    with open(mark, 'w', encoding='utf-8') as f:
+        json.dump({'head': head, 'files': _stamps(root, dirty)}, f)
     return 0
 
 
@@ -534,17 +765,6 @@ def _installed_at(root, user):
         if place and os.path.isfile(os.path.join(root, os.path.expanduser(place), 'lean-code', 'scripts', 'lean.py')):
             return place.replace('~', '$HOME') + '/lean-code'
     return None
-
-
-def cmd_rules(a):
-    """SessionStart hook of the plugin: print the rules, unless a rules file of the project already has them."""
-    root = find_root(a.root or os.getcwd())
-    for t in ('AGENTS.md', 'CLAUDE.md'):
-        path = os.path.join(root, t)
-        if os.path.isfile(path) and 'lean:rules-start' in (read_text(path)[1] or ''):
-            return 0
-    print(_rules(SKILL_DIR.replace(os.sep, '/')), end='')
-    return 0
 
 
 def cmd_install(a):
@@ -602,14 +822,12 @@ def main(argv=None):
     p.add_argument('queries', nargs='+')
     p = sub.add_parser('check', help='report SAME / DUP / PATTERN for changed files')
     p.add_argument('files', nargs='*', help='default: files changed in git')
-    sub.add_parser('rules', help='SessionStart hook: print the rules for the agent')
-    sub.add_parser('hook', help='Stop hook: reads the event on stdin, speaks only on a new finding')
+    sub.add_parser('hook', help='for SessionStart (prints the rules) and Stop (checks the change); reads the event on stdin')
     a = ap.parse_args(argv)
     if a.root:
         a.root = os.path.abspath(a.root)
     try:
-        return {'install': cmd_install, 'index': cmd_index, 'find': cmd_find, 'check': cmd_check, 'rules': cmd_rules,
-                'hook': cmd_hook}[a.cmd](a) or 0
+        return {'install': cmd_install, 'index': cmd_index, 'find': cmd_find, 'check': cmd_check, 'hook': cmd_hook}[a.cmd](a) or 0
     finally:
         while _open_dbs:
             _open_dbs.pop().close()
