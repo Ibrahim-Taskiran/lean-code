@@ -4,6 +4,7 @@ import io
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -46,6 +47,7 @@ export function totalOrders(items: Item[]): number {
   return Math.round(sum * 100) / 100;
 }
 '''
+COPY_TS = ORDERS_TS.replace('totalOrders', 'sumOrders')
 
 
 def run(root, *args):
@@ -133,6 +135,12 @@ class TestGit(Base):
         run(self.root, 'index')
         self.assertNotIn('parse_date', run(self.root, 'find', 'parse date'))
 
+    def test_index_of_another_version_is_rebuilt(self):
+        run(self.root, 'index')
+        with contextlib.closing(sqlite3.connect(os.path.join(self.root, '.lean-code', 'index.db'))) as db:
+            db.executescript("DROP TABLE bodies; CREATE TABLE bodies (x INT); UPDATE meta SET value='0' WHERE key='schema';")
+        self.assertIn('parse_date', run(self.root, 'find', 'parse date'))
+
     def test_branch_switch_and_rename(self):
         run(self.root, 'index')
         git(self.root, 'checkout', '-qb', 'feature')
@@ -160,19 +168,15 @@ class TestGit(Base):
         write(self.root, 'src/api/orders.ts', ORDERS_TS + '\nexport const VERSION = 2;\n')
         self.assertEqual([l for l in run(self.root, 'check').splitlines() if not l.startswith('note:')], [])
 
-    def test_check_similar(self):
-        write(self.root, 'src/ui/table.ts', 'export function formatDate(d: Date): string {\n  return d.toISOString();\n}\n')
-        out = run(self.root, 'check')
-        self.assertIn('SIMILAR  formatDate (src/ui/table.ts:1) ≈ format_date (src/utils/date.py:', out)
-
-    def test_similar_skips_conventions_methods_and_generated_files(self):
+    def test_same_skips_conventions_methods_and_generated_files(self):
+        body = '(self, x):\n    a = [i for i in x if i]\n    b = sorted(a)\n    return a, b, len(a), len(b)\n'
         if ex.ctags_path():   # the regex fallback cannot tell a Python method from a function
-            write(self.root, 'src/a.py', 'class A:\n    def load_all(self):\n        return 1\n')
-            write(self.root, 'src/b.py', 'class B:\n    def load_all(self):\n        return 2\n')
+            for c in 'ab':
+                write(self.root, f'src/{c}.py', f'class {c.upper()}:\n' + textwrap.indent('def load_all' + body, '    '))
         for i in range(5):
-            write(self.root, f'src/h{i}.py', 'def handle_async(x):\n    return x\n')
-        write(self.root, 'src/gen.py', '# Auto-generated, do not edit\ndef parse_date(x):\n    return x\n')
-        self.assertNotIn('SIMILAR', run(self.root, 'check'))
+            write(self.root, f'src/h{i}.py', 'def handle_async' + body.replace('sorted', 'set'))
+        write(self.root, 'src/gen.py', '# Auto-generated, do not edit' + DATE_PY)
+        self.assertNotIn('SAME', run(self.root, 'check'))
 
     def test_find_tsx_and_arrow_functions(self):
         write(self.root, 'src/ui/spinner.tsx', 'export function other() { return 1; }\n'
@@ -204,6 +208,9 @@ class TestGit(Base):
         self.assertIn('SAME     sumLines (src/new.ts:1) = totalOrders (src/api/orders.ts:2)', out)
         self.assertIn('SAME     to_day (tool.py:2) = parse_date (src/utils/date.py:2)', out)
         self.assertNotIn('DUP', out)   # one line per copy
+        write(self.root, 'src/new2.ts', 'export function twice(a: number[]) {\n  const b = a.map((x) => x * 2);\n  return b.filter((x) => x > 1 && x < 9);\n}\n')
+        write(self.root, 'src/new3.ts', 'export function double(c: number[]) {\n  const d = c.map((x) => x * 2);\n  return d.filter((x) => x > 1 && x < 9);\n}\n')
+        self.assertEqual(run(self.root, 'check').count('twice'), 1)   # both are new: one line
 
     def test_same_needs_equal_literals_members_and_helpers(self):
         other = ORDERS_TS.replace('totalOrders', 'other')
@@ -286,9 +293,9 @@ class TestGit(Base):
         write(self.root, 'src/api/money.py', 'def format_money(x):\n    return x\n')
         sub = os.path.join(self.root, 'src')
         self.assertIn('src/api/money.py:1', run(sub, 'find', 'format money'))
-        write(self.root, 'src/ui/table.ts', 'export function formatDate(d: Date): string {\n  return "";\n}\n')
-        self.assertIn('SIMILAR', run(sub, 'check'))
-        self.assertIn('SIMILAR', run(self.root, 'check', 'src/ui/table.ts'))  # relative to the root, not the cwd
+        write(self.root, 'src/ui/table.ts', COPY_TS)
+        self.assertIn('SAME', run(sub, 'check'))
+        self.assertIn('SAME', run(self.root, 'check', 'src/ui/table.ts'))  # relative to the root, not the cwd
 
     def hook(self, **event):
         script = os.path.join(HERE, '..', 'lean-code', 'scripts', 'lean.py')
@@ -302,12 +309,12 @@ class TestGit(Base):
         self.assertFalse(os.path.exists(os.path.join(self.root, '.lean-code')))  # nothing changed: no index either
         write(self.root, 'src/ok.py', 'def brand_new_thing(x):\n    return x\n')
         self.assertEqual(self.hook(), '')
-        write(self.root, 'src/ui/table.ts', 'export function formatDate(d: Date): string {\n  return "";\n}\n')
+        write(self.root, 'src/ui/table.ts', COPY_TS)
         self.assertEqual(self.hook(stop_hook_active=True), '')
         out = json.loads(self.hook())
         self.assertEqual(out['decision'], 'block')
-        self.assertIn('SIMILAR  formatDate', out['reason'])
-        write(self.root, 'src/ui/table.ts', '\n\nexport function formatDate(d: Date): string {\n  return "";\n}\n')
+        self.assertIn('SAME     sumOrders', out['reason'])
+        write(self.root, 'src/ui/table.ts', '\n\n' + COPY_TS)
         self.assertEqual(self.hook(), '')   # same finding on another line
 
     def test_hook_keeps_quiet_about_weak_findings(self):
@@ -342,8 +349,8 @@ class TestNoGit(Base):
 
     def test_find_and_check_without_git(self):
         self.assertIn('parse_date', run(self.root, 'find', 'parse date'))
-        write(self.root, 'src/ui/table.ts', 'export function formatDate(d: Date): string {\n  return "";\n}\n')
-        self.assertIn('SIMILAR', run(self.root, 'check', os.path.join(self.root, 'src/ui/table.ts')))
+        write(self.root, 'src/ui/table.ts', COPY_TS)
+        self.assertIn('SAME', run(self.root, 'check', os.path.join(self.root, 'src/ui/table.ts')))
         self.assertIn('not a git repo', run(self.root, 'check'))
 
 

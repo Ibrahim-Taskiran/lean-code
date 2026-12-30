@@ -1,6 +1,6 @@
 {
   "name": "lean-code",
-  "description": "Lean code skill for Claude Code",
+  "description": "Shorter AI-written code that reuses your project",
   "owner": {
     "name": "Ibrahim Taskiran"
   },
@@ -8,7 +8,7 @@
     {
       "name": "lean-code",
       "source": "./",
-      "description": "Find reusable code before writing; check duplicates, similar symbols and complexity after."
+      "description": "A few rules and a project search before writing, a silent duplicate guard after."
     }
   ]
 }

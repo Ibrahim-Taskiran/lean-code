@@ -2,13 +2,15 @@
 
 Script: `bench/offline.py`. Data: `find_cases.json` (120 needs with blind queries), `check_labels.json` (261 labelled
 reports). Windows 11, Python 3.13, Universal Ctags 6.1.0. `dev` repositories were used for tuning, `test` repositories
-were not seen before the measurement. `fresh` repositories were cloned after the rules for `SAME` were final.
+were not seen before the measurement. `fresh` repositories were cloned after the rules for `SAME` were final, `fresh 2`
+after the last change to `SIMILAR`.
 
 | Set | Repositories (commit) |
 |---|---|
 | dev | pallets/click (fb0a8e1), alan2207/bulletproof-react (9506629), dotnet-architecture/eShopOnWeb (4da8212) |
 | test | encode/httpx (e347fb5), umami-software/umami (71b7be5), dotnet/eShop (f75cb1d) |
 | fresh | mealie-recipes/mealie (efc9de6), karakeep-app/karakeep (641b3e5), Kareadita/Kavita (7acdd6b) |
+| fresh 2 | documenso/documenso (1af8027), searxng/searxng (66aa12c), paperless-ngx/paperless-ngx (ec954f8) |
 
 ## `find`: is the needed helper in the first 8 hits? Target: 80%
 
@@ -29,13 +31,14 @@ History replay: 40 (dev) or 60 (test) recent commits per repository, each report
 
 | Report | v0.2, dev | 58290c8, test | Decision |
 |---|---|---|---|
-| `SIMILAR` | 21/40 (52%) | **35/42 (83%)** | identical names only, no methods |
+| `SIMILAR` | 21/40 (52%) | **35/42 (83%)** | removed, see below |
 | `DUP` | 5/36 (14%) | 5/60 (8%) | kept, exact copies from 50 tokens |
 | `PATTERN` | 0/28 | 4/14 (29%) | kept, rare |
 
 - In the test set, 25 of 25 `SIMILAR` reports for related but different names were false; for identical names 10 of 17.
-  Of those 10, 8 (methods, call sites, one-word names) are no longer reported. The rule after this change has not been
-  measured on new repositories.
+  A last version looked only at identical names of top-level functions in the same language. On the `fresh 2` set
+  **14 of 19 reports (74%) were false**: the same step for another type, seed scripts, framework entry points. `SIMILAR`
+  is removed. Real copies are still found by `SAME` and `DUP`.
 - 16 of the 18 true `DUP` reports in httpx are deliberate sync/async mirrors. Counting them as false gives 21/60 (35%).
 
 ### `SAME`: a function that repeats an existing one under any name
@@ -61,8 +64,8 @@ batched. Without knowing how large the data is, the text of the code is not enou
 
 ### Data tables
 
-On a private project a list of place names produced most of the `DUP` lines. A block now needs at least 20% names
-(not literals or punctuation). This removed half of the lines there and none of the 86 true `DUP` labels.
+Lists of literals (countries, translations, test data) look like copied code. A block now needs at least 20% names, not
+literals or punctuation. All 86 true `DUP` labels are still reported.
 
 ## Speed (v0.2, median of 5, new process)
 

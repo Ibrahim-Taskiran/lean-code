@@ -38,12 +38,6 @@ STRUCT_MIN = 78                # renamed copies and multi-file patterns
 PATTERN_FILES = 5
 NAME_SHARE = 0.2               # share of names in a copied block; data tables are mostly literals and punctuation
 BODY_MIN = 20                  # tokens in a function body before SAME reports it
-NOT_METHOD = "kind NOT IN ('method', 'member')"
-CONVENTION_FILES = 3           # a name defined in this many other files is a convention, not a duplicate
-COMMON_NAMES = set('main init run start stop setup teardown update render constructor tostring equals hashcode '
-                   'dispose close open get set reset clear build create handle execute apply call new default '
-                   'configure awake ready process physicsprocess onenable ondisable ondestroy fixedupdate '
-                   'lateupdate enter exit test'.split())
 _TEST_PATH = re.compile(r'(^|/)(tests?|spec|specs|__tests__)/|(^|/)test_|_test\.|\.(?:test|spec|stories)\.|Tests?\.\w+$')
 
 DDL = """
@@ -114,11 +108,10 @@ def open_db(root):
     _open_dbs.append(db)
     db.execute('PRAGMA journal_mode=WAL')
     db.execute('PRAGMA busy_timeout=5000')
-    db.executescript(DDL)
-    if meta(db, 'schema') != SCHEMA:
-        db.executescript('DELETE FROM files; DELETE FROM symbols; DELETE FROM tokens; DELETE FROM fp; '
-                         'DELETE FROM bodies; DELETE FROM meta;')
-        set_meta(db, schema=SCHEMA)
+    tables = [n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+    if 'meta' not in tables or meta(db, 'schema') != SCHEMA:   # new, or written by another version: start over
+        db.executescript('BEGIN IMMEDIATE;' + ''.join(f'DROP TABLE IF EXISTS {n};' for n in tables) + DDL
+                         + f"INSERT OR REPLACE INTO meta VALUES ('schema', '{SCHEMA}'); COMMIT;")
     return db
 
 
@@ -307,32 +300,9 @@ def _mostly_new(changed, a, b):
     return changed is None or 2 * sum(a <= x <= b for x in changed) > b - a
 
 
-def _similar(db, path, new_syms, seen):
-    """New symbols whose name already exists elsewhere. Only identical names (ignoring case and separators): related
-    names were 25 of 25 false alarms on unseen repositories, see bench/results/offline.md. Methods are left out: the
-    same name in two classes is polymorphism."""
-    out = []
-    for name, line in new_syms:
-        nt = ex.ident_tokens(name)
-        joined = ''.join(nt)
-        if len(nt) < 2 or name.startswith('__') or is_test(path) or joined in COMMON_NAMES:
-            continue
-        rows = db.execute('SELECT path, line, name FROM symbols WHERE id IN (SELECT symbol_id FROM tokens WHERE token=? AND w=2)'
-                          f' AND path != ? AND {NOT_METHOD} ORDER BY path, line', (nt[0], path))
-        same = [r for r in rows if ''.join(ex.ident_tokens(r[2])) == joined and not is_test(r[0])
-                and not ex.is_generated(r[0])]
-        if len({r[0] for r in same}) >= CONVENTION_FILES:
-            continue   # a framework hook or handler name; real copies still show up as DUP / PATTERN
-        for p2, l2, n2 in same[:2]:
-            key = frozenset([(path, name), (p2, n2)])
-            if key not in seen:
-                seen.add(key)
-                out.append(f'SIMILAR  {name} ({path}:{line}) ≈ {n2} ({p2}:{l2})')
-    return out
-
-
-def _same(db, path, text, new):
-    """New functions whose body already exists in another file. Returns (report lines, [(other path, first, last line)])."""
+def _same(db, path, text, new, seen):
+    """New functions whose body already exists in another file. Returns (report lines, [(other path, first, last line)]).
+    A shared name alone is no finding: 14 of 19 were false alarms on unseen repositories (bench/results/offline.md)."""
     out, spans = [], []
     syms = db.execute('SELECT line, kind, name FROM symbols WHERE path=?', (path,)).fetchall()
     own = {s[2] for s in syms}
@@ -348,7 +318,10 @@ def _same(db, path, text, new):
             theirs = {n for (n,) in db.execute('SELECT name FROM symbols WHERE path=?', (p2,))}
             if (used & own & theirs) - {name, n2}:
                 continue   # the same text calls a different function in each file
-            out.append(f'SAME     {name} ({path}:{line}) = {n2} ({p2}:{l2})')
+            key = frozenset([(path, name), (p2, n2)])
+            if key not in seen:   # both files changed: report the pair once
+                seen.add(key)
+                out.append(f'SAME     {name} ({path}:{line}) = {n2} ({p2}:{l2})')
             spans.append((p2, line, eline))
             break
     return out, spans
@@ -428,34 +401,32 @@ def _checkable(root, paths):
 
 
 def duplicates(db, root, paths, in_git):
-    """SAME, SIMILAR and DUP / PATTERN lines for paths from _checkable."""
+    """SAME and DUP / PATTERN lines for paths from _checkable."""
     before = {p: {n for (n,) in db.execute('SELECT name FROM symbols WHERE path=?', (p,))} for p in paths}
     index(db, root)
-    same, sim, dup, seen = [], [], [], set()
+    same, dup, seen = [], [], set()
     for p in paths:
         _, text = read_text(os.path.join(root, p))
         if text is None or ex.is_generated(p, text):
             continue
         changed = _changed_lines(root, p) if in_git else None
         base = git(root, 'show', f'HEAD:{p}') if in_git and changed is not None else None
-        new, methods = [], []
-        for name, line, method in db.execute(f'SELECT name, line, NOT ({NOT_METHOD}) FROM symbols WHERE path=? ORDER BY line', (p,)):
+        new = set()
+        for name, line in db.execute('SELECT name, line FROM symbols WHERE path=?', (p,)):
             if in_git:
                 is_new = (changed is None or line in changed) and \
                          (base is None or not re.search(r'\b%s\b' % re.escape(name), base))
             else:
                 is_new = name not in before[p]
             if is_new:
-                (methods if method else new).append((name, line))
-        lines, spans = _same(db, p, text, {*new, *methods})
+                new.add((name, line))
+        lines, spans = _same(db, p, text, new, seen)
         same += lines
-        told = {s[1] for s in spans}
-        sim += _similar(db, p, [x for x in new if x[1] not in told], seen)
         for report, a, p2, key in _dups(db, root, p, text, changed):
             if key not in seen and not any(p2 == q and first <= a <= last for q, first, last in spans):
-                seen.add(key)   # both files changed: report the pair once
+                seen.add(key)
                 dup.append(report)
-    return same + sim + dup
+    return same + dup
 
 
 def cmd_check(a):
@@ -484,7 +455,7 @@ def cmd_check(a):
 
 
 def _worth_a_turn(report):
-    """Repeated blocks in one file and renamed blocks were not acted on in the benchmark (bench/results/ab.md)."""
+    """Not for repeats inside one file (3 of 4 ignored in the benchmark, bench/results/ab.md), renamed blocks, patterns."""
     places = re.findall(r'(\S+):\d+-\d+', report)
     return not report.startswith('PATTERN') and (not places or (places[0] != places[-1] and report.endswith('exact)')))
 
@@ -629,7 +600,7 @@ def main(argv=None):
     sub.add_parser('index', help='update the symbol index incrementally')
     p = sub.add_parser('find', help='search existing symbols; one argument per need')
     p.add_argument('queries', nargs='+')
-    p = sub.add_parser('check', help='report SAME / SIMILAR / DUP / PATTERN for changed files')
+    p = sub.add_parser('check', help='report SAME / DUP / PATTERN for changed files')
     p.add_argument('files', nargs='*', help='default: files changed in git')
     sub.add_parser('rules', help='SessionStart hook: print the rules for the agent')
     sub.add_parser('hook', help='Stop hook: reads the event on stdin, speaks only on a new finding')

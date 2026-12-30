@@ -17,5 +17,4 @@ description: Use when adding a function, class, component or feature to a codeba
 ## Duplicate check (optional)
 `python "<skill_dir>/scripts/lean.py" check` (Windows: `py` if `python` is missing) looks at the uncommitted changes and prints only problems:
 - `SAME`: a new function does exactly what an existing one does. Use the existing one and delete yours.
-- `SIMILAR`: a new symbol has the same name as an existing one. If both do the same job, use the existing one and delete yours.
 - `DUP` / `PATTERN`: a copied block. Extract it only if both copies mean the same thing and it repeats 3+ times.

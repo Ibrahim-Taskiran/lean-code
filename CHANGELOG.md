@@ -7,26 +7,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `SAME`: `check` reports a new function whose body equals an existing one, also with other names.
+- Guard: a silent Stop hook (`lean.py hook`) that speaks once per new finding. The plugin installs it.
+- The plugin prints the rules at session start (`lean.py rules`), unless `AGENTS.md` or `CLAUDE.md` has them.
+- Rules for naming and for work inside loops; the rules block names the `find` command.
 - Claude Code plugin and marketplace manifests; CI on Linux, Windows and macOS.
 - Accented identifiers are folded (`günlükRapor` matches "gunluk rapor").
-- Offline benchmark (`bench/offline.py`) and A/B harness (`bench/ab.py`).
-
-- `hook` command: a Stop hook that runs `check` and speaks only on a new finding.
+- Offline benchmark (`bench/offline.py`) and A/B harness (`bench/ab.py`) with their results.
 
 ### Removed
 
-- `CCN` / lizard check, the `impact` stub and the `references/` files: no use in 15 measured tasks
-  (`bench/results/ab.md`).
+- `SIMILAR`: 74% false alarms on unseen repositories, also after limiting it to identical names.
+- `CCN` / lizard check, the `impact` stub and the `references/` files: no use in 15 measured tasks.
 
 ### Changed
 
-- `SKILL.md` is four rules plus the optional check; the `find` and `check` steps are no longer mandatory.
-- `SIMILAR` reports only identical names (ignoring case and separators), and skips methods, single-word
-  names, names defined in 3+ other files and generated files. Related names were false alarms on unseen repositories.
-- `DUP` reports exact copies from 50 tokens (was 39).
+- `SKILL.md` is a five-line rules block plus the optional check; no step is mandatory.
+- `DUP` reports exact copies from 50 tokens (was 39), only blocks that are mostly new, a pair of changed files once,
+  and no data tables.
 
 ### Fixed
 
+- An index written by another version is rebuilt instead of reused.
 - Security: files in the scanned project could run or steer the tools (a local `lizard.py`, `.ctags.d/`, and on
   Windows a planted `git.exe` / `ctags.exe`).
 - No `__pycache__` is written into a project's copy of the skill.

@@ -114,12 +114,12 @@ def score(a, lean):
         mine = [r for r in rows if r['repo'] == repo]
         print(repo, 'commits', len(mine), 'silent', sum(not r['out'] for r in mine),
               'errors', sum('error' in r for r in mine))
-        for t in ('SIMILAR', 'DUP', 'PATTERN'):
+        for t in ('SAME', 'DUP', 'PATTERN'):
             total = sum(x.startswith(t) for r in mine for x in r['out'])
             lab = [x['label'] for x in labels if x['repo'] == repo and x['report'].startswith(t)]
             print(f"  {t} reports={total} labelled={len(lab)} fp={lab.count('FP')}")
     by = {(r['repo'], r['commit']): r['out'] for r in rows}
-    for t in ('SIMILAR', 'DUP', 'PATTERN'):   # labelled reports that this version still prints
+    for t in ('DUP', 'PATTERN'):   # labelled reports that this version still prints
         kept = [x['label'] for x in labels if x['report'].startswith(t)
                 and any(same(x['report'], y) for y in by.get((x['repo'], x['commit']), []))]
         print(f"still reported: {t:8} TP={kept.count('TP')} FP={kept.count('FP')}")

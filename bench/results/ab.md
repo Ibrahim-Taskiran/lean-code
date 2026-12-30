@@ -1,7 +1,6 @@
 # A/B measurement: does the skill help the agent?
 
-15 tasks (Python: mkdocs, TypeScript: bulletproof-react, Rust: hyperfine; 6 small, 6 medium, 3 large), each run once
-per arm in an isolated headless Claude Code session. Hidden tests decide pass or fail. Harness: `bench/ab.py`.
+18 tasks (Python: mkdocs, TypeScript: bulletproof-react, Rust: hyperfine), 15 of them in round 1, each run once per arm in an isolated headless Claude Code session. Hidden tests decide pass or fail. Harness: `bench/ab.py`.
 Changes are geometric means of per-task ratios to the arm without the skill, with a bootstrap 95% interval.
 
 ## Round 1: skill v0.2 workflow with the fixed engine, Haiku 5.5
@@ -31,6 +30,52 @@ Changes are geometric means of per-task ratios to the arm without the skill, wit
 | `references/checklist.md` | read in 1 of 15 tasks, after `find` was refused | removed |
 | `find` | Ran in 10 tasks. The expected helper was in the output in 5 of 8 cases, and reuse was +1 of 11 | open: round 2 |
 | Loading `SKILL.md` | 13 of 15 tasks, one extra call and about 780 tokens | rules block alone may be enough: round 2 |
+
+## Round 2: rules, rules plus tools, and another plugin, Haiku 5.5
+
+- `rules` = the five-line rules block only.
+- `find` = the same block, one line that names the `find` command, and the silent Stop hook.
+- `ponytail` = the ponytail plugin 5.3.3, mode full, in an isolated copy (`rival` in the data).
+- `off` = no skill. For the 15 older tasks these are the runs of round 1; same CLI version (2.1.358).
+
+| Metric (18 tasks) | off | rules | find | ponytail |
+|---|---|---|---|---|
+| Hidden tests passed | 17/18 | 18/18 | 18/18 | 18/18 |
+| Added code lines | 58.7 | 37.0, -40% [-51, -28] | 35.6, **-43% [-53, -31]** | 43.2, -32% [-40, -23] |
+| Existing helper reused | 6/12 | 9/12 | **11/12** | 7/12 |
+| Added test lines | 24.2 | 31.6 | 27.8 | 12.7 |
+| Tasks with test edits | 9 | 16 | 17 | 10 |
+| Cost | $0.0136 | $0.0142, **+28% [+2, +61]** | $0.0138, +16% [-5, +43] | $0.0109, **-11% [-26, +5]** |
+| Total tokens | 463k | 459k, +29% [-4, +75] | 429k, +12% [-14, +48] | 333k, -18% [-37, +5] |
+| Output tokens | 9.1k | 9.2k, +23% [-1, +54] | 9.6k, +21% [0, +50] | 7.1k, -18% [-31, -4] |
+| Turns | 20.7 | 22.3, +25% [+1, +57] | 21.1, +16% [-9, +47] | 16.8, -15% [-28, 0] |
+| Duplicate reports left (`check`) | 5 | 5 | 6 | 3 |
+
+The mean and the change can point in different directions: the change weighs every task the same, the mean follows the
+expensive ones.
+
+### Reading
+
+- Shortest code and most reuse with `find`. Against ponytail: -16% [-30, 0] code lines, but **+31% [+14, +49] cost**.
+- **The skill did not save tokens.** The extra cost comes with the tests: in the 8 tasks where `off` and `find` agree on
+  whether to write tests, the cost is equal (+1% [-22, +34]); in the other 10 it is +30% [-2, +77]. Test and build calls
+  rose from 4.8 to 6.2 per run, ponytail made 3.2.
+- `find` was called exactly once in all 18 runs. Against `rules` it costs no more (-9% [-20, +4]).
+- The hook spoke in 6 of 18 runs. One report was used (a copied test in the same file was deleted), five were read and
+  left alone. It did not lower the number of duplicates in these tasks.
+- The rule about work inside loops shows no effect: both tasks that need it scaled in every arm, `off` included.
+
+### Decisions
+
+| Part | Decision |
+|---|---|
+| `find` | keep, and name the command in the rules block |
+| Test rule | shorten to one small test next to the existing ones |
+| Hook | keep, it costs nothing when silent; speak only about whole functions and exact copies in another file. The one report that was used would no longer appear |
+| Loop rule | keep one line, **unproven** |
+| `SIMILAR` | removed, see `offline.md` |
+
+**The version with these changes has not been measured yet.**
 
 ## Limits
 

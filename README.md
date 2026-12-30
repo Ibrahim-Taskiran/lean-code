@@ -1,92 +1,102 @@
 # lean-code
 
-A language-agnostic agent skill for **Claude Code, Codex and Antigravity** (open `SKILL.md` format).
-It makes AI-written code shorter, duplicate-free and algorithmically sane **without raising total token use**:
+AI writes short, fast code that fits your project and does not repeat it. When the agent is done, a guard checks the
+result without spending tokens.
 
-- `find`: before writing, ask the project "does this already exist?" in ~200 tokens instead of reading files.
-- `check`: after writing, report only problems in the changed lines: similar existing symbols, copied code
-  (winnowing fingerprints), and over-complex functions (`lizard`, optional).
-- A short complexity gate and "write minimal" rules in `SKILL.md`.
+For **Claude Code** (plugin with guard), **Codex** and **Antigravity** (rules and commands). Works with any language.
 
-Design document (Turkish): [docs/lean-code-tasarim-dokumani.md](docs/lean-code-tasarim-dokumani.md).
+1. **Rules** (five lines, always loaded): search the project first, write the smallest change, name things in the
+   project's words, no search or I/O inside a loop over unbounded data, one small test.
+2. **`find`**: one command that answers "does this already exist?" with paths and lines instead of file contents.
+3. **Guard** (Claude Code): runs when the agent stops. Silent if the changes are clean, so it costs 0 tokens. It speaks
+   once when a new function does exactly what an existing one does, or when a block is copied from another file.
 
-## Requirements
+## Does it help?
 
-Python 3.10+ (stdlib only). Optional: [universal-ctags](https://github.com/universal-ctags/ctags) (better symbols),
-`pip install lizard` (complexity check). Missing tools are skipped; a regex fallback covers ~20 languages.
+18 tasks in three public repositories, Claude Haiku 5.5, hidden tests, one run per task. Change against no skill, with a
+95% interval:
+
+| | no skill | lean-code | ponytail 5.3.3 |
+|---|---|---|---|
+| Hidden tests passed | 17/18 | 18/18 | 18/18 |
+| Added code lines | 58.7 | 35.6, **-43% [-53, -31]** | 43.2, -32% [-40, -23] |
+| Existing helper reused | 6/12 | **11/12** | 7/12 |
+| Cost | $0.0136 | $0.0138, +16% [-5, +43] | $0.0109, **-11% [-26, +5]** |
+
+So it gives shorter code and more reuse, but it **does not save tokens**: the agent wrote tests in 17 of 18 tasks instead
+of 9. The test rule has been shortened since; that version is not measured yet. The rule about loops showed no effect: the
+two tasks that need it were solved well without it. One model and one run per task is a small
+sample. All numbers, misses and raw data: [A/B](bench/results/ab.md), [offline](bench/results/offline.md).
 
 ## Install
 
-Claude Code, as a plugin:
+Needs Python 3.10+, nothing else. With [universal-ctags](https://github.com/universal-ctags/ctags) the symbols are more
+exact; without it a regex fallback covers about 20 languages.
+
+**Claude Code**
 
 ```text
 /plugin marketplace add Ibrahim-Taskiran/lean-code
 /plugin install lean-code@lean-code
 ```
 
-Any tool, from a clone:
+**Codex, Antigravity, or Claude Code without the plugin**
 
 ```sh
 git clone https://github.com/Ibrahim-Taskiran/lean-code
 cd your-project
-python /path/to/lean-code/lean-code/scripts/lean.py install --link claude          # .claude/skills/lean-code
-python /path/to/lean-code/lean-code/scripts/lean.py install --link claude --user   # ~/.claude/skills/lean-code
+python /path/to/lean-code/lean-code/scripts/lean.py install --link codex   # or claude, antigravity
 ```
 
-`install` writes a 3-line rules block (generated from `SKILL.md`) into `AGENTS.md` / `CLAUDE.md`, and with
-`--link claude|codex|antigravity` places the skill folder as a symlink (Windows: junction). `--copy` copies it
-instead; run the same command again to refresh the copy.
-The index lives in `<project>/.lean-code/` and ignores itself in git.
+This places the skill folder as a symlink (Windows: junction) and writes the rules into `AGENTS.md` / `CLAUDE.md`.
+`--copy` copies the folder instead; run it again to refresh the copy. `--user` installs for your user and leaves the
+project's files alone.
 
-Known limitation: on Windows, the Codex sandbox could not start a Python installed under the user profile, so
-`find` and `check` did not run there and the agent fell back to a manual search. Antigravity ran both.
+To add the guard to Claude Code without the plugin, put this in `.claude/settings.json`:
+
+```json
+{ "hooks": { "Stop": [ { "hooks": [ { "type": "command", "timeout": 60,
+  "command": "python \"$CLAUDE_PROJECT_DIR/.claude/skills/lean-code/scripts/lean.py\" hook" } ] } ] } }
+```
+
+The index lives in `<project>/.lean-code/` and ignores itself in git. Nothing leaves your computer.
 
 ## Commands
 
 ```text
-lean.py find "parse date time timestamp" "format money currency"   # one group per need, <= 8 hits each, 25 total
-lean.py check [files]                                              # default: files changed in git
-lean.py index                                                      # incremental; find/check call it anyway
+lean.py find "parse date time" "format money"   # one group per need, at most 8 hits each
+lean.py check [files]                           # default: files changed in git; no output means no problems
 ```
-
-Output examples:
 
 ```text
-# parse date time timestamp
+# parse date time
 src/utils/date.py:42 parse_date(text: str, fmt: str = ISO) -> date
-~ scripts/legacy/conv.js:9 toDate(s)            <- "~" = regex fallback, lower confidence
+~ scripts/legacy/conv.js:9 toDate(s)            <- "~" = regex fallback, less exact
 
-SIMILAR  formatDate (src/ui/table.ts:12) ≈ format_date (src/utils/date.py:30)
+SAME     sumLines (src/new.ts:1) = totalOrders (src/api/orders.ts:2)
 DUP      src/api/orders.ts:88-101 ≈ src/api/invoices.ts:40-53 (56 tokens, exact)
 PATTERN  src/api/x.ts:10-30 ≈ 7 files (95 tokens, exact)
-CCN      src/core/pricing.py:12 compute_total ccn=14 (limit 10)
 ```
 
-No output from `check` means no problems.
+## How it works
 
-## How it works (short)
+- **Index**: SQLite. `git diff` and `git status` name the changed files, so an update costs only those.
+- **find**: words from names, paths and doc comments. It matches words, not meaning: on repositories it was not tuned on,
+  the right symbol was in the first 8 hits for 60% of the needs.
+- **SAME**: a hash of each function body with parameters and local variables numbered, so renamed copies match.
+  17% false alarms on unseen repositories.
+- **DUP / PATTERN**: winnowing fingerprints (k=20, w=20), extended token by token. Exact copies from 50 tokens, renamed
+  copies from 78. Imports, types, data tables, generated files and tests are ignored. `DUP` had 8% false alarms.
 
-- **Index**: SQLite (WAL). Git-aware change detection: `git diff <last HEAD> HEAD` + `git status`, so an
-  update costs O(changed files); falls back to a stat/hash scan. Symbols from one batched ctags call,
-  per-file regex fallback. Name, path and doc-comment tokens go into an inverted index.
-- **find**: token + prefix (4+ chars) lookup, name matches weigh double, ties prefer short names and non-test code.
-- **check / DUP**: robust winnowing (k=20, w=20) on two token streams: exact (identifiers kept, >= 50 tokens)
-  and structural (identifiers renamed, >= 78 tokens). Each fingerprint hit is extended token by token, so
-  lengths are exact. Imports, type-only blocks, generated files and tests are ignored. Fingerprints shared by
-  5+ files are a pattern: short ones are ignored, long ones are reported once as `PATTERN`.
-- **check / SIMILAR**: new symbols (defined on changed lines, absent from `HEAD`) whose name exists in another file.
+## Limits
 
-## Tests
+- On Windows, the Codex sandbox could not start a Python installed under the user profile, so `find` and `check` did not
+  run there.
+- The guard skips the first index of repositories with more than 5000 files. Run `lean.py index` once to enable it.
+- Copies between classes under the same method name are only found from 50 tokens.
 
-```sh
-python -m unittest discover -s tests
-```
+## Development
 
-## Status
+`python -m unittest discover -s tests`. Design document (Turkish): [docs/lean-code-tasarim-dokumani.md](docs/lean-code-tasarim-dokumani.md).
 
-v0.2: `install`, `index`, `find`, `check` (SIMILAR, DUP, PATTERN, CCN). Next: measurements (design doc, section 8),
-then tree-sitter + `impact` (v0.3).
-
-## License
-
-MIT
+MIT License.

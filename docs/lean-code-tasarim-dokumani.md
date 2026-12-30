@@ -5,10 +5,33 @@
 
 | | |
 |---|---|
-| Sürüm | Taslak v0.4 (saha riskleri: git sınır durumları, çıkarıcı güvenilirliği, kural tek kaynağı, tur/çıktı bütçesi, eşzamanlılık) |
+| Sürüm | v0.5 (iki ölçüm turundan sonra) |
 | Kapsam | Her proje, her programlama dili |
 | Hedef araçlar | Claude Code, Codex, Antigravity (açık `SKILL.md` standardı) |
-| Bağımlılık | Python 3.10+ (stdlib). İsteğe bağlı: `universal-ctags`, `lizard`, `tree-sitter` |
+| Bağımlılık | Python 3.10+ (stdlib). İsteğe bağlı: `universal-ctags` |
+
+---
+
+## 0. Ölçümden sonraki durum (2026-12-30)
+
+> Bu bölüm geçerli tasarımdır. Aşağıdaki bölümler ilk taslaktır; çelişki olursa bu bölüm esas alınır.
+
+**Temel fikir:** Yapay zekâ projene uyan, kısa, tekrarsız ve hızlı kod yazar; iş bitince bekçi token harcamadan kontrol eder.
+
+Ürün iki parçadır: en çok beş maddelik **kurallar** (içinde `find` komutu) ve **bekçi** (Stop hook, temizse sessiz).
+
+| Kriter (bölüm 8) | Hedef | Ölçülen | Sonuç |
+|---|---|---|---|
+| Eklenen kod satırı | −%20 | −%43 [−53, −31] | ✅ |
+| Var olanı yeniden kullanma | ≥ %80 | 11/12 | ✅ |
+| Doğruluk | hepsi | 18/18 | ✅ |
+| Yanlış alarm | ≤ %20 | `SAME` %17, `DUP` %8 | ✅ |
+| Toplam token | artmamalı | +%12 [−14, +48] | ❌ test kuralı kısaltıldı, yeniden ölçülmedi |
+| `find` isabeti | ≥ %80 | %60 | ❌ anlam değil kelime arıyor |
+
+**Çıkarılanlar:** `SIMILAR` (%74 yanlış alarm), `lizard` / CCN, karmaşıklık kapısı ve `references/` (hiç işe yaramadı),
+döngü denetimi (%73 yanlış alarm; yalnız kural satırı kaldı, etkisi kanıtlanmadı), `impact`.
+**Ayrı skill olacak:** mimari ve tasarım. Ayrıntılar: `bench/results/ab.md`, `bench/results/offline.md`.
 
 ---
 
@@ -544,8 +567,6 @@ Kriterleri sağlamayan kural veya adım **çıkarılır**. Skill, işe yaramayan
 | **v0.1** | `SKILL.md` + `install` (kural üretimi) + `index` / `find` (ctags + regex yedeği) + her araçta duman testi |
 | **v0.2** | `check`: SIMILAR + iki seviyeli winnowing klon tespiti + isteğe bağlı `lizard` |
 | ⛔ **Kapı** | **Bölüm 8 ölçümleri.** v0.1–v0.2 başarı kriterlerini sağlamıyorsa yeni özellik eklenmez; önce mevcut kurallar ve eşikler düzeltilir veya silinir. |
-| **v0.3** | tree-sitter çıkarıcı + `impact` (çağrı grafı) |
-| **v0.4** | Git hook ile indeks güncelleme, graphify varsa onun grafiğini kullanma |
-| **v1.0** | Ölçümlerle doğrulanmış kural seti, paylaşılabilir paket |
+| **v1.0** | Ölçümlerle doğrulanmış kural seti, paylaşılabilir paket. Koşul: son kural metni ölçülür ve maliyet skill'siz hâli geçmez |
 
-> v0.3 ve v0.4 hata yüzeyini ve bakım yükünü en çok artıran sürümler. Bu yüzden ölçüm kapısının arkasındalar.
+> tree-sitter, `impact` ve git hook ile indeks güncelleme plandan çıkarıldı: hiçbir ölçüm bunlara ihtiyaç göstermedi.

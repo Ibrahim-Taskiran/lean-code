@@ -297,7 +297,7 @@ def one_run(a, task, arm, model):
         db.close()
         m['hook_findings'] = json.loads(told[0]) if told else []
     check = sh([sys.executable, lean, '--root', copy, 'check'], cwd=copy, env=env, check=False).stdout
-    m['dup_similar'] = len(re.findall(r'^(SAME|DUP|SIMILAR) ', check, re.M))
+    m['dup_similar'] = len(re.findall(r'^(SAME|DUP) ', check, re.M))
     m.update(diff_metrics(copy, task))
     m['passed'], m['test_tail'] = hidden_test(a.cache, task, copy)
     # Large input under a time limit. The prompt does not mention size, so this is not part of `passed`.
