@@ -49,18 +49,32 @@ UNUSED   formatTotal (src/utils/money.ts:14), only tests use it
 
 `git config --remove-section lean-code` removes both settings, then the agent asks again.
 
+## Differences between the agents
+
+| | Claude Code | Codex | Antigravity |
+|---|---|---|---|
+| Rules, `find`, guard | yes | after you trust the hooks in `/hooks` | yes |
+| Line for the user | yes | yes, but not with `codex exec` | no, it has no place for one |
+| Setting the test command | the agent asks, you approve | the agent asks, you approve | the agent shows it, you run it in a terminal |
+| Tested with | 2.1.358 | 0.174.0 | command line version 1.6.6; the desktop app is not tested |
+
+- **Codex on Windows**: the guard needs the `py` launcher. The sandbox could not start a Python that is installed under the
+  user profile, so `find` did not run there.
+- **Antigravity**: a subagent gets the rules, and the guard checks its work together with the turn of the main agent.
+
 ## Without the plugin
 
-For Antigravity, or if you do not want a plugin in Claude Code or Codex:
+The rules work in every agent that reads `AGENTS.md` or `CLAUDE.md`. To write them there:
 
 ```sh
 git clone https://github.com/Ibrahim-Taskiran/lean-code
 cd your-project
-python /path/to/lean-code/lean-code/scripts/lean.py install --link antigravity   # or claude, codex
+python /path/to/lean-code/lean-code/scripts/lean.py install                 # the rules
+python /path/to/lean-code/lean-code/scripts/lean.py install --link claude   # and the search; also codex, antigravity
 ```
 
-This links the skill folder into your project and writes the rules into `AGENTS.md` / `CLAUDE.md`. `--copy` copies the folder
-instead; run it again to refresh the copy. `--user` installs for your user and leaves the project's files alone.
+`--link` links the skill folder into your project. `--copy` copies the folder instead; run it again to refresh the copy.
+`--user` installs for your user and leaves the project's files alone.
 
 To add the guard to Claude Code as well, put this in `.claude/settings.json`:
 
@@ -68,3 +82,5 @@ To add the guard to Claude Code as well, put this in `.claude/settings.json`:
 { "hooks": { "Stop": [ { "hooks": [ { "type": "command", "timeout": 180,
   "command": "python \"$CLAUDE_PROJECT_DIR/.claude/skills/lean-code/scripts/lean.py\" hook" } ] } ] } }
 ```
+
+For any other agent, `lean.py check` prints what the guard would say about copies and unused functions.

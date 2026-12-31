@@ -15,9 +15,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        python: ["3.9", "3.13"]
         include:
+          - {os: ubuntu-24.04, python: "3.9"}   # newer images have no build of 3.9
+          - {os: ubuntu-latest, python: "3.13"}
+          - {os: windows-latest, python: "3.9"}
+          - {os: windows-latest, python: "3.13"}
           - {os: macos-latest, python: "3.13"}
     steps:
       - uses: actions/checkout@v7

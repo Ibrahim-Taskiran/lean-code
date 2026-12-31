@@ -1,7 +1,7 @@
 {
   "name": "lean-code",
   "version": "1.0.0",
-  "description": "Shorter AI-written code that reuses your project: a few rules and a project search before writing. When the agent is done, a guard runs your tests and looks for copies and unused functions, without spending tokens on clean changes.",
+  "description": "AI writes short code that fits your project. When it is done, a guard runs your tests and reports copies and unused code.",
   "author": {
     "name": "Ibrahim Taskiran"
   },

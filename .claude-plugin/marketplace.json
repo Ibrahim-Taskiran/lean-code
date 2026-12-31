@@ -1,6 +1,6 @@
 {
   "name": "lean-code",
-  "description": "Shorter AI-written code that reuses your project",
+  "description": "AI writes short code that fits your project. When it is done, a guard runs your tests and reports copies and unused code.",
   "owner": {
     "name": "Ibrahim Taskiran"
   },
@@ -8,7 +8,7 @@
     {
       "name": "lean-code",
       "source": "./",
-      "description": "A few rules and a project search before writing. Tests, copies and unused functions checked after."
+      "description": "AI writes short code that fits your project. When it is done, a guard runs your tests and reports copies and unused code."
     }
   ]
 }

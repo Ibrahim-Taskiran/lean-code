@@ -11,15 +11,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `SAME`: `check` reports a new function whose body equals an existing one, also with other names.
 - `UNUSED`: `check` reports functions whose last use the change removed.
-- Guard: a Stop hook (`lean.py hook`) for Claude Code and Codex that checks what changed since its last check in the
-  session, also when the agent has committed it. The agent hears about each new problem once, the user gets one line.
+- Guard: a hook at the end of a turn (`lean.py hook`) for Claude Code, Codex and Antigravity that checks what changed since
+  its last check in the session, also when the agent has committed it. The agent hears about each new problem once, the user
+  gets one line (not in Antigravity, which has no place for it).
   - It runs the tests with the command from `git config lean-code.test`. In a project with tests the agent proposes the
     command once, and the user approves or declines it.
   - It looks for copies (`SAME`, exact `DUP`) and for unused functions.
 - The plugin gives the agent the rules at session start, unless `AGENTS.md` or `CLAUDE.md` has them.
 - Rules for naming and for the messages that a user needs; the rules block names the `find` command.
 - The JavaScript inside `.html` files is indexed and checked.
-- Plugin and marketplace manifests for Claude Code, also read by Codex; CI on Linux, Windows and macOS.
+- Plugin manifests for Claude Code (also read by Codex) and for Antigravity; CI on Linux, Windows and macOS.
 - Accented identifiers are folded (`günlükRapor` matches "gunluk rapor").
 - Offline benchmark (`bench/offline.py`) and A/B harness (`bench/ab.py`) with their results.
 
@@ -31,6 +32,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Python 3.9 is enough, the version that comes with the developer tools of macOS.
+- The design document is short and in English (`docs/design.md`). The first draft, in Turkish, is in the git history.
 - `SKILL.md` is a five-line rules block plus the optional check; no step is mandatory. The rule about tests also covers new
   projects.
 - `DUP` reports exact copies from 50 tokens (was 39), only blocks that are mostly new, a pair of changed files once,
