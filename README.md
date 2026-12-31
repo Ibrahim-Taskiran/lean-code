@@ -138,6 +138,16 @@ To remove it: `agy plugin uninstall lean-code`.
 
 **Any other agent** that reads `AGENTS.md`: [rules and commands without the plugin](docs/details.md#without-the-plugin).
 
+## Three things to try
+
+Ask your agent for one of these in your own project, with names that exist there:
+
+- `Change the text "No entries found" to "Nothing here yet".` When the tests are on (see below) and one in another
+  file expects the old text, the guard sends its failure to the agent.
+- `Add a function that formats a date as day.month.year.` The rules ask the agent to use the one you have. If it writes an exact
+  copy anyway, the guard names both.
+- `Use format_date instead of show_date everywhere.` If `show_date` stays behind without any use, the guard reports it.
+
 ## Turn on the tests
 
 When your project has tests and the guard does not know the command, the agent asks you once per project. You approve or
@@ -171,6 +181,11 @@ there is no telemetry.
   `lean.py index` once turns on the rest.
 - `UNUSED` compares names. A function that only a framework calls can be reported although it is needed.
 - Two agents that work in the same folder at the same time hear about each other's changes.
+
+## Questions and problems
+
+Open an [issue](https://github.com/Ibrahim-Taskiran/lean-code/issues). Write which agent you
+use, and copy the line that starts with `lean-code:`.
 
 ## More
 
