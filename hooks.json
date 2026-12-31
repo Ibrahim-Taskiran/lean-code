@@ -1,0 +1,18 @@
+{
+  "lean-code": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "timeout": 15,
+        "command": "py -3 -I lean-code/scripts/lean.py hook || python -I lean-code/scripts/lean.py hook || python3 -I lean-code/scripts/lean.py hook"
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "timeout": 180,
+        "command": "py -3 -I lean-code/scripts/lean.py hook || python -I lean-code/scripts/lean.py hook || python3 -I lean-code/scripts/lean.py hook"
+      }
+    ]
+  }
+}

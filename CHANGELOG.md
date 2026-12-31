@@ -1,0 +1,73 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-31
+
+### Added
+
+- `SAME`: `check` reports a new function whose body equals an existing one, also with other names.
+- `UNUSED`: `check` reports functions whose last use the change removed.
+- Guard: a hook at the end of a turn (`lean.py hook`) for Claude Code, Codex and Antigravity that checks what changed since
+  its last check in the session, also when the agent has committed it. The agent hears about each new problem once, the user
+  gets one line (not in Antigravity, which has no place for it).
+  - It runs the tests with the command from `git config lean-code.test`. In a project with tests the agent proposes the
+    command once, and the user approves or declines it.
+  - It looks for copies (`SAME`, exact `DUP`) and for unused functions.
+- The plugin gives the agent the rules at session start, unless `AGENTS.md` or `CLAUDE.md` has them.
+- Rules for naming and for the messages that a user needs.
+- The JavaScript inside `.html` files is indexed and checked.
+- Plugin manifests for Claude Code, Codex and Antigravity; CI on Linux, Windows and macOS.
+- Offline benchmark (`bench/offline.py`) and A/B harness (`bench/ab.py`) with their results.
+
+### Removed
+
+- `find` and its line in the rules: without them agents reused existing code just as often and wrote no more
+  (`bench/results/ab.md`, round 5). The agent searches with its own tools.
+- `SIMILAR`: 74% false alarms on unseen repositories, also after limiting it to identical names.
+- `CCN` / lizard check, the `impact` stub and the `references/` files: no use in 15 measured tasks.
+- The rules about loops and complexity: the two tasks that need them were solved well without them.
+
+### Changed
+
+- Python 3.9 is enough, the version that comes with the developer tools of macOS.
+- The design document is short and in English (`docs/design.md`). The first draft, in Turkish, is in the git history.
+- `SKILL.md` is a five-line rules block plus the optional check; no step is mandatory. The rule about tests also covers new
+  projects.
+- `DUP` reports exact copies from 50 tokens (was 39), only blocks that are mostly new, a pair of changed files once,
+  and no data tables.
+
+### Fixed
+
+- An index that is damaged or was written by another version is rebuilt instead of reused.
+- `check` no longer takes minutes on large files with many repeats, such as data tables.
+- Security: files in the scanned project could run or steer the tools (a local `lizard.py`, `.ctags.d/`, and on
+  Windows a planted `git.exe` / `ctags.exe`).
+- No `__pycache__` is written into a project's copy of the skill.
+- `--root` pointing at a subdirectory of a git repository silently missed changes.
+- `check` prints a note for paths it cannot check instead of looking clean; paths may be relative to the root, or go through a
+  symbolic link or a short Windows name.
+- `check` stops with an explanation in a folder without git that has more than 5000 files, for example your home folder,
+  instead of reading all of it. `lean.py` without a command shows the help.
+- An installed copy of the skill is no longer indexed or checked as project code.
+- `install --copy` refreshes an earlier copy.
+- `.tsx`, `.mts` and `.cts` files, arrow functions and exported constants are indexed.
+- Multi-line imports and a UTF-8 BOM no longer count as code; a copy never spans an import block.
+- `test.js`, `tests.py` and `spec.rb` count as test files, not only files in a test folder or with a prefix.
+
+## [0.2.0] - 2026-12-02
+
+### Added
+
+- `install` command: writes the rules block into `AGENTS.md` / `CLAUDE.md` and links the skill folder
+  for Claude, Codex or Antigravity (`--link`, `--user`).
+- `index` command: incremental, git-aware symbol index in `.lean-code/`.
+- `find` command: looks up existing functions, classes and helpers by name and tokens.
+- `check` command: reports SIMILAR symbols, DUP and PATTERN copied code, and CCN complexity over the limit.
+
+### Fixed
+
+- `install`: junction created with normalized paths on Windows; `--user` leaves project rules untouched.

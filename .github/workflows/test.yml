@@ -1,0 +1,49 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, py ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, python: "3.9"}   # newer images have no build of 3.9
+          - {os: ubuntu-latest, python: "3.13"}
+          - {os: windows-latest, python: "3.9"}
+          - {os: windows-latest, python: "3.13"}
+          - {os: macos-latest, python: "3.13"}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit tests
+        run: python -m unittest discover -s tests
+      - name: Unit tests with the Python that comes with macOS
+        if: runner.os == 'macOS'
+        run: /usr/bin/python3 -m unittest discover -s tests
+
+  test-with-tools:
+    name: test (ubuntu, universal-ctags)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install universal-ctags
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y universal-ctags
+          ctags --version | head -n 1
+      - name: Unit tests
+        run: python -m unittest discover -s tests

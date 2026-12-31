@@ -1,0 +1,14 @@
+{
+  "name": "lean-code",
+  "description": "AI writes short code that fits your project. When it is done, a guard runs your tests and reports copies and unused code.",
+  "owner": {
+    "name": "Ibrahim Taskiran"
+  },
+  "plugins": [
+    {
+      "name": "lean-code",
+      "source": "./",
+      "description": "AI writes short code that fits your project. When it is done, a guard runs your tests and reports copies and unused code."
+    }
+  ]
+}

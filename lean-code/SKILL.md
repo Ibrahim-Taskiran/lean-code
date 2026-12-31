@@ -1,59 +1,20 @@
 ---
 name: lean-code
-description: Use when adding a new function, class, helper, or feature to a codebase in any language. Finds existing code to reuse first, checks complexity of loops/sorting/recursion, and flags duplicated or verbose code. Not for small bug fixes, renames, config, or text edits.
+description: Use when adding a function, class, component or feature to a codebase in any language. Keeps new code short and reuses what the project already has, without skipping tests. Not for renames, config, or text edits, and not needed when a "Lean code" rules block is already loaded.
 ---
 
 # Lean Code
 
-`LEAN` = `python "<skill_dir>/scripts/lean.py"` (quote the path; on Windows use `py` if `python` is missing).
-
-## When to run what
-| Change | `find` (before) | `check` (after) |
-|---|---|---|
-| < ~15 lines, no new function/class/helper | skip | skip |
-| < ~15 lines, adds a new function/class/helper | skip | run |
-| ≥ ~15 lines, no new function/class/helper | skip | run |
-| ≥ ~15 lines, adds new functions/classes/helpers | run | run |
-
-Rules in section 3 always apply.
-
-## 1. Find before write
-When the table says so, run ONE call before writing:
-`LEAN find "<3-5 synonyms/stems>" ["<next need>" ...]`
-- Use synonyms and stems, not one phrase: "parse date time timestamp convert".
-- Put every need of the task into the same call; do not call find repeatedly.
-- Reuse or extend a match instead of writing a new one.
-- Open only the matched files at the matched lines; do not read whole directories.
-- Lines starting with `~` come from the regex fallback: a hint, verify before relying on it.
-
-## 2. Complexity gate
-Applies ONLY if the code has: nested loops, search inside a loop (in/contains/indexOf/find/filter), sort/group/dedup/join, recursion, or I/O inside a loop.
-Then, in your plan (not in code comments, not in the reply), state: `DS: ... | Time: O(...) | Space: O(...)`.
-If worse than O(n log n) on unbounded input, read `references/complexity-patterns.md` and choose the better option.
-A single map/filter, fixed-size data, or UI code does not trigger the gate.
-
-## 3. Write minimal
-- Validate only at boundaries (user input, I/O, external APIs); trust internal callers and types.
-- Comments explain *why*, never restate *what*.
-- Extract a function when a block of 3+ lines repeats; do not create single-use abstractions.
-- No unused imports, params, variables, or speculative options.
-- Prefer existing project utilities and the standard library over new code or new dependencies.
-- Readability beats brevity: no clever one-liners that hide logic.
-
-## 4. Check (no rewrite pass)
-When the table says so, run once at the end:
-`LEAN check [changed files]` (no files = git changes). It prints only violations; empty output means clean.
-- SIMILAR: if the existing symbol does the same job, use it and delete yours.
-- DUP / PATTERN are hints: extract only if both blocks mean the same thing and the 3+ rule holds; otherwise ignore.
-- CCN: split the function only if it is new or you changed most of it.
-- Fix only what it reports. Never rewrite whole files to "clean up".
-- If the script cannot run, apply `references/checklist.md` instead.
-
-## Output
-Summarize the change in 1-3 sentences: what changed and why. Do not restate the diff line by line.
-
 <!-- lean:rules-start  (lean.py install copies the lines below into AGENTS.md / CLAUDE.md) -->
-- Adding a function/class/helper: follow the lean-code skill (`lean.py find` before, `lean.py check` after).
-- Nested loops, search-in-loop, sort/group/dedup, recursion, I/O in loops: plan data structure and Big-O first.
-- Validate only at boundaries; no comments restating code; no unused code; fix only what check reports.
+- Before writing a helper, component or class, search the project for one that already does the job, and reuse it.
+- Write the smallest change that fully works: no unused options or params, no single-use abstractions, no checks on internal callers, comments only for a non-obvious why.
+- Name a function verb + object in the project's own words (`parse_date`, not `process`), and give the same job the same name.
+- The program still tells its user when a list is empty, input is wrong or a file is damaged, and never loses data.
+- Less code, not less work: cover new logic with one small test next to the others, or start the first one, and run only that.
 <!-- lean:rules-end -->
+
+## Check (optional)
+`python "<skill_dir>/scripts/lean.py" check` (Windows: `py` if `python` is missing) looks at the uncommitted changes and prints only problems:
+- `SAME`: a new function does exactly what an existing one does. Use the existing one and delete yours.
+- `DUP` / `PATTERN`: a copied block. Extract it only if both copies mean the same thing and it repeats 3+ times.
+- `UNUSED`: your change removed the last use of a function. Delete it, unless code outside this repository calls it.

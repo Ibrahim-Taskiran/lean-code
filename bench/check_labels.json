@@ -1,0 +1,2090 @@
+[
+ {
+  "set": "dev",
+  "repo": "click",
+  "commit": "9016a2b6766da05538b22f44ca3d82b863024676",
+  "report": "SIMILAR  _command_parse_args (src/click/_parser.py:21) ≈ parse_args (src/click/core.py:1376)",
+  "label": "FP",
+  "reason": "caller delegates to the other function, not a second implementation"
+ },
+ {
+  "set": "dev",
+  "repo": "click",
+  "commit": "9016a2b6766da05538b22f44ca3d82b863024676",
+  "report": "SIMILAR  flag_value (src/click/_parser.py:95) ≈ flag_activation_value (src/click/core.py:3163)",
+  "label": "FP",
+  "reason": "related names, different jobs (stored parse value vs activation default)"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "e7d71ea57289a1c3e7b322a53d5a2d2dc36d01f9",
+  "report": "SIMILAR  CustomerOrdersSpecification (src/ApplicationCore/Specifications/CustomerOrdersSpecification.cs:6) ≈ CustomerOrdersWithItemsSpecification (src/ApplicationCore/Specifications/CustomerOrdersWithItemsSpecification.cs:6)",
+  "label": "TP",
+  "reason": "same query, one adds an include"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "d2412a84a993d48e59ea73e217011c5e4aab0332",
+  "report": "SIMILAR  UserNotFoundException (src/Infrastructure/Identity/UserNotFoundException.cs:5) ≈ BasketNotFoundException (src/ApplicationCore/Exceptions/BasketNotFoundException.cs:5)",
+  "label": "FP",
+  "reason": "two different exception types"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "9a13af426b2f6a9514c4ecfd814c4c1c187c7eaa",
+  "report": "SIMILAR  GetTokenAsync (src/Web/AzureDeveloperCliCredential.cs:33) ≈ GetTokenAsync (src/ApplicationCore/Interfaces/ITokenClaimsService.cs:7)",
+  "label": "FP",
+  "reason": "Azure credential token vs user JWT claims service"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "a965822f4096d8baa04b7b86f5f82ad63dc3ba94",
+  "report": "SIMILAR  builder.Configuration.AddEnvironmentVariables (src/Web/Program.cs:42) ≈ builder.Configuration.AddEnvironmentVariables (src/PublicApi/Program.cs:89)",
+  "label": "FP",
+  "reason": "framework call indexed as a symbol; normal startup line"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "c037227b55fb2187402648bf9dc4148c4b1e2544",
+  "report": "SIMILAR  BuildTargetModel (src/Infrastructure/Data/Migrations/20211231093753_FixShipToAddress.Designer.cs:18) ≈ BuildTargetModel (src/Infrastructure/Data/Migrations/20211026175614_FixBuyerId.Designer.cs:16)",
+  "label": "FP",
+  "reason": "generated EF designer migration file"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "1e13733d3d38e1213821016eff47637a9c66f793",
+  "report": "SIMILAR  UserInfo (src/PublicApi/AuthEndpoints/AuthenticateEndpoint.UserInfo.cs:8) ≈ UserInfo (src/BlazorShared/Authorization/UserInfo.cs:5)",
+  "label": "TP",
+  "reason": "same DTO declared twice"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "1e13733d3d38e1213821016eff47637a9c66f793",
+  "report": "SIMILAR  ListCatalogBrandsResponse (src/PublicApi/CatalogBrandEndpoints/CatalogBrandListEndpoint.ListCatalogBrandsResponse.cs:6) ≈ ListPagedCatalogItemResponse (src/PublicApi/CatalogItemEndpoints/CatalogItemListPagedEndpoint.ListPagedCatalogItemResponse.cs:6)",
+  "label": "FP",
+  "reason": "response DTOs of different resources"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "1e13733d3d38e1213821016eff47637a9c66f793",
+  "report": "SIMILAR  HandleAsync (src/PublicApi/CatalogBrandEndpoints/CatalogBrandListEndpoint.cs:38) ≈ HandleAsync (src/PublicApi/CatalogItemEndpoints/CatalogItemGetByIdEndpoint.cs:36)",
+  "label": "FP",
+  "reason": "list endpoint vs get-by-id endpoint"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "1e13733d3d38e1213821016eff47637a9c66f793",
+  "report": "SIMILAR  ListPagedCatalogItemRequest (src/PublicApi/CatalogItemEndpoints/CatalogItemListPagedEndpoint.ListPagedCatalogItemRequest.cs:3) ≈ ListPagedCatalogItemResponse (src/PublicApi/CatalogItemEndpoints/CatalogItemListPagedEndpoint.ListPagedCatalogItemResponse.cs:6)",
+  "label": "FP",
+  "reason": "request DTO vs response DTO"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "1e13733d3d38e1213821016eff47637a9c66f793",
+  "report": "SIMILAR  HandleAsync (src/PublicApi/CatalogItemEndpoints/CatalogItemListPagedEndpoint.cs:42) ≈ HandleAsync (src/PublicApi/CatalogBrandEndpoints/CatalogBrandListEndpoint.cs:38)",
+  "label": "FP",
+  "reason": "framework handler name, different queries"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "1e13733d3d38e1213821016eff47637a9c66f793",
+  "report": "SIMILAR  CreateCatalogItemResponse (src/PublicApi/CatalogItemEndpoints/CreateCatalogItemEndpoint.CreateCatalogItemResponse.cs:5) ≈ CreateCatalogItemResponse (src/BlazorShared/Models/CreateCatalogItemResponse.cs:3)",
+  "label": "TP",
+  "reason": "same response DTO declared twice"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "1e13733d3d38e1213821016eff47637a9c66f793",
+  "report": "SIMILAR  AddRoute (src/PublicApi/CatalogItemEndpoints/CreateCatalogItemEndpoint.cs:28) ≈ AddRoute (src/PublicApi/CatalogBrandEndpoints/CatalogBrandListEndpoint.cs:26)",
+  "label": "FP",
+  "reason": "framework method name, different routes"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "1e13733d3d38e1213821016eff47637a9c66f793",
+  "report": "SIMILAR  DeleteCatalogItemRequest (src/PublicApi/CatalogItemEndpoints/DeleteCatalogItemEndpoint.DeleteCatalogItemRequest.cs:3) ≈ CreateCatalogItemRequest (src/BlazorShared/Models/CreateCatalogItemRequest.cs:5)",
+  "label": "FP",
+  "reason": "delete request vs create request"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "1e13733d3d38e1213821016eff47637a9c66f793",
+  "report": "SIMILAR  DeleteCatalogItemEndpoint (src/PublicApi/CatalogItemEndpoints/DeleteCatalogItemEndpoint.cs:16) ≈ DeleteCatalogItemResponse (src/BlazorShared/Models/DeleteCatalogItemResponse.cs:3)",
+  "label": "FP",
+  "reason": "endpoint class vs response DTO"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "1e13733d3d38e1213821016eff47637a9c66f793",
+  "report": "SIMILAR  HandleAsync (src/PublicApi/CatalogItemEndpoints/DeleteCatalogItemEndpoint.cs:33) ≈ HandleAsync (src/PublicApi/AuthEndpoints/AuthenticateEndpoint.cs:36)",
+  "label": "FP",
+  "reason": "delete handler vs authentication handler"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "1e13733d3d38e1213821016eff47637a9c66f793",
+  "report": "SIMILAR  UpdateCatalogItemResponse (src/PublicApi/CatalogItemEndpoints/UpdateCatalogItemEndpoint.UpdateCatalogItemResponse.cs:5) ≈ CreateCatalogItemResponse (src/BlazorShared/Models/CreateCatalogItemResponse.cs:3)",
+  "label": "FP",
+  "reason": "update response vs create response"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "1e13733d3d38e1213821016eff47637a9c66f793",
+  "report": "SIMILAR  AddRoute (src/PublicApi/CatalogItemEndpoints/UpdateCatalogItemEndpoint.cs:26) ≈ AddRoute (src/PublicApi/CatalogItemEndpoints/CatalogItemGetByIdEndpoint.cs:24)",
+  "label": "FP",
+  "reason": "framework method name, different routes"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "1e13733d3d38e1213821016eff47637a9c66f793",
+  "report": "SIMILAR  CatalogTypeListEndpoint (src/PublicApi/CatalogTypeEndpoints/CatalogTypeListEndpoint.cs:16) ≈ CatalogBrandListEndpoint (src/PublicApi/CatalogBrandEndpoints/CatalogBrandListEndpoint.cs:16)",
+  "label": "TP",
+  "reason": "near-identical list endpoints"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "1e13733d3d38e1213821016eff47637a9c66f793",
+  "report": "SIMILAR  HandleAsync (src/PublicApi/CatalogTypeEndpoints/CatalogTypeListEndpoint.cs:38) ≈ HandleAsync (src/PublicApi/CatalogBrandEndpoints/CatalogBrandListEndpoint.cs:38)",
+  "label": "TP",
+  "reason": "near-identical list handlers"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "74ff903577f16570640e174e8af5ba1c8d951990",
+  "report": "SIMILAR  Layout (apps/nextjs-app/src/app/app/_components/dashboard-layout.tsx:39) ≈ Layout (apps/nextjs-pages/src/components/layouts/dashboard-layout.tsx:94)",
+  "label": "TP",
+  "reason": "same function copied between the parallel example apps"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "74ff903577f16570640e174e8af5ba1c8d951990",
+  "report": "SIMILAR  canDeleteComment (apps/nextjs-app/src/lib/authorization.ts:17) ≈ DeleteComment (apps/nextjs-app/src/features/comments/components/delete-comment.tsx:16)",
+  "label": "FP",
+  "reason": "permission predicate vs UI component"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "SIMILAR  resolveMainClient (apps/nextjs-app/public/mockServiceWorker.js:155) ≈ resolveMainClient (apps/react-vite/public/mockServiceWorker.js:155)",
+  "label": "FP",
+  "reason": "vendored generated mock service worker"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "SIMILAR  ProfilePage (apps/nextjs-app/src/app/app/profile/page.tsx:19) ≈ ProfilePage (apps/nextjs-pages/src/app/pages/app/profile.tsx:20)",
+  "label": "TP",
+  "reason": "same function copied between the parallel example apps"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "SIMILAR  Layout (apps/nextjs-app/src/components/layouts/dashboard-layout.tsx:42) ≈ Layout (apps/nextjs-pages/src/components/layouts/dashboard-layout.tsx:93)",
+  "label": "TP",
+  "reason": "same function copied between the parallel example apps"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "SIMILAR  MDPreview (apps/nextjs-app/src/components/ui/md-preview/md-preview.tsx:8) ≈ MDPreview (apps/nextjs-pages/src/components/ui/md-preview/md-preview.tsx:8)",
+  "label": "TP",
+  "reason": "same function copied between the parallel example apps"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "SIMILAR  useInfiniteComments (apps/nextjs-app/src/features/comments/api/get-comments.ts:49) ≈ useInfiniteComments (apps/nextjs-pages/src/features/comments/api/get-comments.ts:49)",
+  "label": "TP",
+  "reason": "same function copied between the parallel example apps"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "SIMILAR  DeleteDiscussion (apps/nextjs-app/src/features/discussions/components/delete-discussion.tsx:16) ≈ DeleteDiscussion (apps/react-vite/src/features/discussions/components/delete-discussion.tsx:14)",
+  "label": "TP",
+  "reason": "same function copied between the parallel example apps"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "SIMILAR  getUsersQueryOptions (apps/nextjs-app/src/features/users/api/get-users.ts:11) ≈ getUsersQueryOptions (apps/react-vite/src/features/users/api/get-users.ts:11)",
+  "label": "TP",
+  "reason": "same function copied between the parallel example apps"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "SIMILAR  loginWithEmailAndPassword (apps/nextjs-app/src/lib/auth.tsx:31) ≈ loginWithEmailAndPassword (apps/react-vite/src/lib/auth.tsx:28)",
+  "label": "TP",
+  "reason": "same function copied between the parallel example apps"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "SIMILAR  loadDb (apps/nextjs-app/src/testing/mocks/db.ts:46) ≈ loadDb (apps/nextjs-pages/src/testing/mocks/db.ts:46)",
+  "label": "TP",
+  "reason": "same function copied between the parallel example apps"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "SIMILAR  requireAdmin (apps/nextjs-app/src/testing/mocks/utils.ts:106) ≈ requireAdmin (apps/nextjs-pages/src/testing/mocks/utils.ts:106)",
+  "label": "TP",
+  "reason": "same function copied between the parallel example apps"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "SIMILAR  handleRequest (apps/nextjs-pages/public/mockServiceWorker.js:118) ≈ handleRequest (apps/react-vite/public/mockServiceWorker.js:118)",
+  "label": "FP",
+  "reason": "vendored generated mock service worker"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "SIMILAR  MyForm (apps/nextjs-pages/src/components/ui/form/form.stories.tsx:12) ≈ MyForm (apps/react-vite/src/components/ui/form/form.stories.tsx:12)",
+  "label": "TP",
+  "reason": "same function copied between the parallel example apps"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "SIMILAR  getDiscussionQueryOptions (apps/nextjs-pages/src/features/discussions/api/get-discussion.ts:19) ≈ getDiscussionQueryOptions (apps/react-vite/src/features/discussions/api/get-discussion.ts:15)",
+  "label": "TP",
+  "reason": "same function copied between the parallel example apps"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "SIMILAR  UsersList (apps/nextjs-pages/src/features/users/components/users-list.tsx:9) ≈ UsersList (apps/react-vite/src/features/users/components/users-list.tsx:9)",
+  "label": "TP",
+  "reason": "same function copied between the parallel example apps"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "SIMILAR  storeDb (apps/nextjs-pages/src/testing/mocks/db.ts:70) ≈ storeDb (apps/react-vite/src/testing/mocks/db.ts:69)",
+  "label": "TP",
+  "reason": "same function copied between the parallel example apps"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "5d1c7e57b1c0af2efcfca311aaa125c6fecef879",
+  "report": "SIMILAR  getInfiniteCommentsQueryOptions (apps/react-vite/src/features/comments/api/get-comments.ts:22) ≈ getDiscussionQueryOptions (apps/react-vite/src/features/discussions/api/get-discussion.ts:15)",
+  "label": "FP",
+  "reason": "different resource and paging behaviour"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "9f57a2b01fd82a6e98e8fe1d7f0a4e098800d4d6",
+  "report": "SIMILAR  getCommentsQueryOptions (src/features/comments/api/get-comments.ts:20) ≈ getDiscussionsQueryOptions (src/features/discussions/api/get-discussion.ts:16)",
+  "label": "FP",
+  "reason": "different resource"
+ },
+ {
+  "set": "dev",
+  "repo": "click",
+  "commit": "23c6b93077936e08d82f69a65d78deb274e1d6b1",
+  "report": "DUP      src/click/__init__.py:1-100 ≈ src/click/core.py:4231-4253 (56 tokens, exact)",
+  "label": "TP",
+  "reason": "real copied deprecation shim; reported line range 1-100 is far wider than the copy"
+ },
+ {
+  "set": "dev",
+  "repo": "click",
+  "commit": "884772088134d701385458a99bb6da0a5bb80d42",
+  "report": "DUP      src/click/_compat.py:474-484 ≈ src/click/utils.py:216-226 (47 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "click",
+  "commit": "884772088134d701385458a99bb6da0a5bb80d42",
+  "report": "DUP      src/click/utils.py:177-187 ≈ src/click/utils.py:216-226 (45 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "click",
+  "commit": "884772088134d701385458a99bb6da0a5bb80d42",
+  "report": "DUP      src/click/utils.py:177-188 ≈ src/click/_compat.py:474-485 (47 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "click",
+  "commit": "a2b9b2f29580aa253fdbc210718f047a1e98b916",
+  "report": "DUP      src/click/decorators.py:24-30 ≈ src/click/decorators.py:35-42 (47 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "d2412a84a993d48e59ea73e217011c5e4aab0332",
+  "report": "DUP      src/Web/Areas/Identity/Pages/Account/Login.cshtml.cs:65-77 ≈ src/Web/Areas/Identity/Pages/Account/Register.cshtml.cs:63-71 (40 tokens, exact)",
+  "label": "FP",
+  "reason": "framework page-handler preamble"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "d2412a84a993d48e59ea73e217011c5e4aab0332",
+  "report": "DUP      src/Web/Controllers/ManageController.cs:157-170 ≈ src/Web/Controllers/ManageController.cs:69-82 (47 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "d27aeffeac159d8f48f859ec6026a0357d4630ac",
+  "report": "DUP      src/PublicApi/CatalogBrandEndpoints/CatalogBrandListEndpoint.cs:1-46 ≈ src/PublicApi/CatalogTypeEndpoints/CatalogTypeListEndpoint.cs:1-46 (147 tokens, structural)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "d27aeffeac159d8f48f859ec6026a0357d4630ac",
+  "report": "DUP      src/PublicApi/CatalogItemEndpoints/CatalogItemGetByIdEndpoint.cs:26-40 ≈ src/PublicApi/CatalogItemEndpoints/DeleteCatalogItemEndpoint.cs:21-36 (100 tokens, structural)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "d27aeffeac159d8f48f859ec6026a0357d4630ac",
+  "report": "DUP      src/PublicApi/CatalogItemEndpoints/CreateCatalogItemEndpoint.cs:1-43 ≈ src/PublicApi/CatalogItemEndpoints/UpdateCatalogItemEndpoint.cs:1-41 (150 tokens, structural)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "d27aeffeac159d8f48f859ec6026a0357d4630ac",
+  "report": "DUP      src/PublicApi/CatalogItemEndpoints/DeleteCatalogItemEndpoint.cs:21-36 ≈ src/PublicApi/CatalogItemEndpoints/CatalogItemGetByIdEndpoint.cs:26-40 (100 tokens, structural)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "d27aeffeac159d8f48f859ec6026a0357d4630ac",
+  "report": "DUP      src/PublicApi/CatalogItemEndpoints/UpdateCatalogItemEndpoint.cs:1-41 ≈ src/PublicApi/CatalogItemEndpoints/CreateCatalogItemEndpoint.cs:1-43 (150 tokens, structural)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "d27aeffeac159d8f48f859ec6026a0357d4630ac",
+  "report": "DUP      src/PublicApi/CatalogTypeEndpoints/CatalogTypeListEndpoint.cs:1-46 ≈ src/PublicApi/CatalogBrandEndpoints/CatalogBrandListEndpoint.cs:1-46 (147 tokens, structural)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "d27aeffeac159d8f48f859ec6026a0357d4630ac",
+  "report": "DUP      src/Web/Controllers/UserController.cs:45-56 ≈ src/Web/Areas/Identity/Pages/Account/Logout.cshtml.cs:31-42 (95 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "a72dd775eebe9898d2ef5acc97f7667c2cca0ed7",
+  "report": "DUP      src/Web/Areas/Identity/Pages/Account/Register.cshtml.cs:63-71 ≈ src/Web/Areas/Identity/Pages/Account/Login.cshtml.cs:65-77 (40 tokens, exact)",
+  "label": "FP",
+  "reason": "framework page-handler preamble"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "a72dd775eebe9898d2ef5acc97f7667c2cca0ed7",
+  "report": "DUP      src/Web/HealthChecks/HomePageHealthCheck.cs:23-35 ≈ src/Web/HealthChecks/ApiHealthCheck.cs:23-34 (61 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "36dbc2f25670f2f7abe2c439a9cfd76fd98ce10c",
+  "report": "DUP      src/Web/Areas/Identity/Pages/Account/Register.cshtml.cs:42-58 ≈ src/Web/ViewModels/Account/RegisterViewModel.cs:6-22 (75 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "36dbc2f25670f2f7abe2c439a9cfd76fd98ce10c",
+  "report": "DUP      src/Web/ViewModels/Account/RegisterViewModel.cs:6-22 ≈ src/Web/Areas/Identity/Pages/Account/Register.cshtml.cs:42-58 (75 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "07d72758603ec61819d05f40dfdbf0f12c974f99",
+  "report": "DUP      src/PublicApi/Program.cs:126-151 ≈ src/Web/Program.cs:95-120 (150 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "eShopOnWeb",
+  "commit": "07d72758603ec61819d05f40dfdbf0f12c974f99",
+  "report": "DUP      src/Web/Program.cs:95-120 ≈ src/PublicApi/Program.cs:126-151 (150 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "4da36db6a1e98bd09722fb473fc9cf84a2374549",
+  "report": "DUP      apps/react-vite/src/app/router.tsx:59-71 ≈ apps/react-vite/src/app/router.tsx:28-40 (82 tokens, structural)",
+  "label": "FP",
+  "reason": "declarative route table entries"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "74ff903577f16570640e174e8af5ba1c8d951990",
+  "report": "DUP      apps/nextjs-app/src/features/discussions/components/create-discussion.tsx:7-34 ≈ apps/nextjs-pages/src/features/discussions/components/create-discussion.tsx:5-31 (79 tokens, exact)",
+  "label": "TP",
+  "reason": "copied component; most matched tokens are multi-line import lists"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "9010f0d5943fccb7cec51aecbd4c1ee33703f26e",
+  "report": "DUP      apps/nextjs-pages/src/config/paths.ts:1-42 ≈ apps/nextjs-app/src/config/paths.ts:1-42 (198 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "DUP      apps/nextjs-app/src/app/app/discussions/[discussionId]/page.tsx:14-46 ≈ apps/nextjs-pages/src/app/pages/app/discussions/discussion.tsx:46-78 (140 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "DUP      apps/nextjs-app/src/components/ui/drawer/drawer.tsx:10-141 ≈ apps/nextjs-pages/src/components/ui/drawer/drawer.tsx:8-139 (609 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "DUP      apps/nextjs-app/src/components/ui/notifications/notifications.tsx:6-23 ≈ apps/react-vite/src/components/ui/notifications/notifications.tsx:4-21 (76 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "DUP      apps/nextjs-app/src/features/users/api/delete-user.ts:8-37 ≈ apps/nextjs-pages/src/features/users/api/delete-user.ts:8-37 (125 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "DUP      apps/nextjs-app/src/testing/setup-tests.ts:26-45 ≈ apps/react-vite/src/testing/setup-tests.ts:8-27 (149 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "DUP      apps/nextjs-pages/src/components/layouts/content-layout.tsx:14-21 ≈ apps/nextjs-app/src/components/layouts/content-layout.tsx:10-17 (46 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "DUP      apps/nextjs-pages/src/components/ui/form/switch.tsx:6-27 ≈ apps/react-vite/src/components/ui/form/switch.tsx:6-27 (109 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "DUP      apps/nextjs-pages/src/features/comments/api/delete-comment.ts:8-35 ≈ apps/react-vite/src/features/comments/api/delete-comment.ts:8-35 (127 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "DUP      apps/nextjs-pages/src/features/users/api/get-users.ts:7-27 ≈ apps/react-vite/src/features/users/api/get-users.ts:7-27 (97 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "DUP      apps/nextjs-pages/src/testing/mocks/utils.ts:6-33 ≈ apps/react-vite/src/testing/mocks/utils.ts:6-33 (190 tokens, exact)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "1508d6d4b20348fe38c169d5d8be031e447fbdd1",
+  "report": "DUP      apps/react-vite/src/components/ui/form/form-drawer.tsx:37-50 ≈ apps/react-vite/src/components/ui/drawer/drawer.stories.tsx:26-39 (45 tokens, exact)",
+  "label": "FP",
+  "reason": "ordinary controlled-drawer usage"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "1508d6d4b20348fe38c169d5d8be031e447fbdd1",
+  "report": "DUP      apps/react-vite/src/features/users/components/users-list.tsx:25-41 ≈ apps/react-vite/src/components/ui/table/table.stories.tsx:44-60 (45 tokens, exact)",
+  "label": "FP",
+  "reason": "column config data"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "9f57a2b01fd82a6e98e8fe1d7f0a4e098800d4d6",
+  "report": "DUP      src/features/discussions/api/delete-discussion.ts:13-37 ≈ src/features/discussions/api/create-discussion.ts:23-47 (103 tokens, structural)",
+  "label": "TP",
+  "reason": "copied or renamed code block"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-app/src/components/ui/dialog/dialog.tsx:9-22 ≈ 9 files (79 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-app/src/components/ui/dialog/dialog.tsx:43-92 ≈ 6 files (231 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-app/src/components/ui/dropdown/dropdown.tsx:158-174 ≈ 9 files (106 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-app/src/components/ui/form/form-drawer.tsx:35-55 ≈ 6 files (90 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-app/src/features/comments/api/create-comment.ts:10-48 ≈ 9 files (190 tokens, exact)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-app/src/features/comments/api/delete-comment.ts:9-35 ≈ 6 files (103 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-app/src/features/discussions/api/create-discussion.ts:23-47 ≈ 12 files (103 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-app/src/features/discussions/api/delete-discussion.ts:12-37 ≈ 6 files (113 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-app/src/features/discussions/components/update-discussion.tsx:45-68 ≈ 6 files (90 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-app/src/testing/mocks/handlers/comments.ts:77-96 ≈ 15 files (126 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-app/src/testing/mocks/handlers/discussions.ts:47-85 ≈ 6 files (172 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-pages/src/components/ui/dialog/dialog.tsx:7-20 ≈ 9 files (79 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-pages/src/components/ui/dialog/dialog.tsx:41-90 ≈ 6 files (231 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-pages/src/components/ui/dropdown/dropdown.tsx:156-172 ≈ 9 files (106 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-pages/src/components/ui/form/form-drawer.tsx:33-53 ≈ 6 files (90 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-pages/src/features/comments/api/create-comment.ts:10-48 ≈ 9 files (190 tokens, exact)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-pages/src/features/comments/api/delete-comment.ts:9-35 ≈ 6 files (103 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-pages/src/features/discussions/api/create-discussion.ts:23-47 ≈ 12 files (103 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-pages/src/features/discussions/api/delete-discussion.ts:12-37 ≈ 6 files (113 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-pages/src/features/discussions/components/update-discussion.tsx:43-66 ≈ 6 files (90 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-pages/src/testing/mocks/handlers/comments.ts:77-96 ≈ 15 files (126 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "10f330f95dff19ecbcd03122329fe3d8694c50e2",
+  "report": "PATTERN  apps/nextjs-pages/src/testing/mocks/handlers/discussions.ts:47-85 ≈ 6 files (172 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "1508d6d4b20348fe38c169d5d8be031e447fbdd1",
+  "report": "PATTERN  apps/react-vite/src/features/comments/api/create-comment.ts:33-46 ≈ 6 files (78 tokens, exact)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "1508d6d4b20348fe38c169d5d8be031e447fbdd1",
+  "report": "PATTERN  apps/react-vite/src/features/comments/api/delete-comment.ts:20-33 ≈ 6 files (78 tokens, exact)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "9f57a2b01fd82a6e98e8fe1d7f0a4e098800d4d6",
+  "report": "PATTERN  src/features/discussions/api/create-discussion.ts:32-45 ≈ 6 files (80 tokens, exact)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "9f57a2b01fd82a6e98e8fe1d7f0a4e098800d4d6",
+  "report": "PATTERN  src/features/discussions/api/delete-discussion.ts:22-35 ≈ 6 files (80 tokens, exact)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "49c5092726791dad0028d97de312a80a4da15357",
+  "report": "PATTERN  src/components/ui/dialog/dialog.tsx:15-35 ≈ 5 files (121 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "dev",
+  "repo": "bulletproof-react",
+  "commit": "c8cd6894166dd000c39730f8372d1287c38654ca",
+  "report": "PATTERN  src/testing/mocks/handlers/discussions.ts:76-87 ≈ 5 files (86 tokens, structural)",
+  "label": "TP",
+  "reason": "block really repeated across the listed files"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "7b19cd5f4b749064c6452892a5e58a3758da1d1b",
+  "report": "SIMILAR  _is_https_redirect (httpx/_client.py:61) ≈ is_redirect (httpx/_models.py:739)",
+  "label": "FP",
+  "reason": "related names, different jobs (HTTPS upgrade test vs 3xx status test)"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "7b19cd5f4b749064c6452892a5e58a3758da1d1b",
+  "report": "SIMILAR  _is_https_redirect (httpx/_client.py:61) ≈ is_redirect (httpx/_status_codes.py:60)",
+  "label": "FP",
+  "reason": "related names, different jobs (HTTPS upgrade test vs 3xx status test)"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "ae1b9f66238f75ced3ced5e4485408435de10768",
+  "report": "DUP      httpx/__init__.py:29-57 ≈ httpx/_exceptions.py:42-70 (59 tokens, exact)",
+  "label": "FP",
+  "reason": "export name lists, declarative data"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "80960fa31918d7663c3f4c3ad61661cf0e80628f",
+  "report": "DUP      httpx/_api.py:174-210 ≈ httpx/_api.py:210-246 (130 tokens, exact)",
+  "label": "TP",
+  "reason": "same wrapper body and docstring per HTTP verb, real copy (deliberate public API)"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "80960fa31918d7663c3f4c3ad61661cf0e80628f",
+  "report": "DUP      httpx/_api.py:415-438 ≈ httpx/_api.py:184-207 (57 tokens, exact)",
+  "label": "TP",
+  "reason": "same wrapper body and docstring per HTTP verb, real copy (deliberate public API)"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "80960fa31918d7663c3f4c3ad61661cf0e80628f",
+  "report": "DUP      httpx/_client.py:733-751 ≈ httpx/_client.py:1447-1465 (82 tokens, exact)",
+  "label": "TP",
+  "reason": "sync and async or per-class twin of the same code, real copy (deliberate mirror)"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "80960fa31918d7663c3f4c3ad61661cf0e80628f",
+  "report": "DUP      httpx/_transports/default.py:132-178 ≈ httpx/_transports/default.py:276-322 (286 tokens, structural)",
+  "label": "TP",
+  "reason": "sync and async or per-class twin of the same code, real copy (deliberate mirror)"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "12be5c44caa7a34bfe19f82eace5150ddeba2612",
+  "report": "DUP      httpx/_transports/default.py:184-201 ≈ httpx/_transports/default.py:333-350 (66 tokens, exact)",
+  "label": "TP",
+  "reason": "sync and async or per-class twin of the same code, real copy (deliberate mirror)"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "e9cabc8e1deb6548c5c5e2f453e343d39a2a5321",
+  "report": "DUP      httpx/_transports/default.py:235-255 ≈ httpx/_transports/default.py:384-404 (104 tokens, structural)",
+  "label": "TP",
+  "reason": "sync and async or per-class twin of the same code, real copy (deliberate mirror)"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "8e36f2bc685dfbe43cd7503bc1c422a6ed6e05a5",
+  "report": "DUP      httpx/_api.py:451-479 ≈ httpx/_api.py:190-218 (81 tokens, exact)",
+  "label": "TP",
+  "reason": "same wrapper body and docstring per HTTP verb, real copy (deliberate public API)"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "8e36f2bc685dfbe43cd7503bc1c422a6ed6e05a5",
+  "report": "DUP      httpx/_client.py:999-1014 ≈ httpx/_client.py:1719-1734 (57 tokens, exact)",
+  "label": "TP",
+  "reason": "sync and async or per-class twin of the same code, real copy (deliberate mirror)"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "8e36f2bc685dfbe43cd7503bc1c422a6ed6e05a5",
+  "report": "DUP      httpx/_client.py:994-1014 ≈ httpx/_client.py:1715-1734 (82 tokens, structural)",
+  "label": "TP",
+  "reason": "sync and async or per-class twin of the same code, real copy (deliberate mirror)"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "359f77d4f6ea722d02c3731e9581456c6386e188",
+  "report": "DUP      httpx/_api.py:397-442 ≈ httpx/_api.py:307-352 (198 tokens, exact)",
+  "label": "TP",
+  "reason": "same wrapper body and docstring per HTTP verb, real copy (deliberate public API)"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "359f77d4f6ea722d02c3731e9581456c6386e188",
+  "report": "DUP      httpx/_client.py:641-648 ≈ httpx/_client.py:1388-1395 (61 tokens, exact)",
+  "label": "FP",
+  "reason": "constructor parameter list only, declarative signature"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "359f77d4f6ea722d02c3731e9581456c6386e188",
+  "report": "DUP      httpx/_client.py:1797-1814 ≈ httpx/_client.py:1049-1066 (78 tokens, exact)",
+  "label": "TP",
+  "reason": "same client method repeated (sync/async or per verb)"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "392dbe45f086d0877bd288c5d68abf860653b680",
+  "report": "DUP      httpx/_models.py:818-830 ≈ httpx/_models.py:918-930 (87 tokens, exact)",
+  "label": "TP",
+  "reason": "sync and async or per-class twin of the same code, real copy (deliberate mirror)"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "6045186f7d3a665b965c13dec413e3a346b1a01d",
+  "report": "DUP      httpx/_client.py:892-927 ≈ httpx/_client.py:1641-1676 (97 tokens, exact)",
+  "label": "TP",
+  "reason": "sync and async or per-class twin of the same code, real copy (deliberate mirror)"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "371b6e946c9e70df3dce79590c195448eac3f635",
+  "report": "DUP      httpx/_auth.py:134-142 ≈ httpx/_auth.py:164-172 (56 tokens, exact)",
+  "label": "TP",
+  "reason": "identical helper method in two classes"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "371b6e946c9e70df3dce79590c195448eac3f635",
+  "report": "DUP      httpx/_client.py:1088-1117 ≈ httpx/_client.py:1059-1088 (110 tokens, exact)",
+  "label": "TP",
+  "reason": "same client method repeated (sync/async or per verb)"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "371b6e946c9e70df3dce79590c195448eac3f635",
+  "report": "DUP      httpx/_client.py:1198-1214 ≈ httpx/_client.py:1033-1049 (72 tokens, exact)",
+  "label": "TP",
+  "reason": "same client method repeated (sync/async or per verb)"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "371b6e946c9e70df3dce79590c195448eac3f635",
+  "report": "DUP      httpx/_client.py:1799-1816 ≈ httpx/_client.py:1030-1047 (72 tokens, exact)",
+  "label": "TP",
+  "reason": "same client method repeated (sync/async or per verb)"
+ },
+ {
+  "set": "test",
+  "repo": "httpx",
+  "commit": "371b6e946c9e70df3dce79590c195448eac3f635",
+  "report": "DUP      httpx/_models.py:132-140 ≈ httpx/_models.py:147-155 (66 tokens, exact)",
+  "label": "TP",
+  "reason": "identical header folding loop"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "f41f01da053b51f4ab92cd5389ccdd26a7274466",
+  "report": "SIMILAR  STACKED_LAYOUT_WIDTH (src/app/(main)/websites/[websiteId]/events/BoardEventProperties.tsx:11) ≈ STACKED_LAYOUT_WIDTH (src/app/(main)/websites/[websiteId]/(reports)/utm/BoardUTM.tsx:9)",
+  "label": "TP",
+  "reason": "same constant for the same stacked-layout job in two sibling components"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "6e8b51ea84d527666faea8fee0f02183398bb7d6",
+  "report": "SIMILAR  handleWebsiteChange (src/app/(main)/boards/[boardId]/BoardComponentSelect.tsx:153) ≈ handleWebsiteChange (src/app/(main)/TopNav.tsx:22)",
+  "label": "FP",
+  "reason": "same handler name, one sets form state and one navigates"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "46f1fddf64847b68f53b868aca0422025153f4e2",
+  "report": "SIMILAR  getEventNames (src/app/(main)/boards/eventPropertyConfig.ts:16) ≈ getEventProperties (packages/mcp/src/tools/event-properties.ts:46)",
+  "label": "FP",
+  "reason": "data helper vs MCP tool definition"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "46f1fddf64847b68f53b868aca0422025153f4e2",
+  "report": "SIMILAR  breakdown (src/components/property-data/PropertyChart.tsx:205) ≈ Breakdown (src/app/(main)/websites/[websiteId]/(reports)/breakdown/Breakdown.tsx:13)",
+  "label": "FP",
+  "reason": "local JSX variable vs unrelated report component"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "a2bf89900b2e0ecb01a924433c0b58fe109d1530",
+  "report": "SIMILAR  formatDuration (src/app/(main)/websites/[websiteId]/(reports)/funnels/format.ts:3) ≈ formatDuration (src/app/(main)/websites/[websiteId]/sessions/SessionReplaysTable.tsx:6)",
+  "label": "TP",
+  "reason": "two duration formatters, candidates for one helper"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "a2bf89900b2e0ecb01a924433c0b58fe109d1530",
+  "report": "SIMILAR  GoalMaximizeButton (src/app/(main)/websites/[websiteId]/(reports)/goals/GoalExpandedView.tsx:39) ≈ GoalAddButton (src/app/(main)/websites/[websiteId]/(reports)/goals/GoalAddButton.tsx:6)",
+  "label": "FP",
+  "reason": "maximize button vs add button"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "a2bf89900b2e0ecb01a924433c0b58fe109d1530",
+  "report": "SIMILAR  useGoalChartQuery (src/components/hooks/queries/useGoalQuery.ts:32) ≈ usePerformanceChartQuery (src/components/hooks/queries/usePerformanceChartQuery.ts:7)",
+  "label": "FP",
+  "reason": "thin query hooks for different endpoints"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "a2bf89900b2e0ecb01a924433c0b58fe109d1530",
+  "report": "SIMILAR  getGoalChart (src/queries/sql/goals/getGoal.ts:62) ≈ getWebsiteGoal (packages/api-client/src/generated/operations.ts:4878)",
+  "label": "FP",
+  "reason": "SQL query vs generated API client method"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "a2bf89900b2e0ecb01a924433c0b58fe109d1530",
+  "report": "SIMILAR  getGoalBreakdown (src/queries/sql/goals/getGoal.ts:152) ≈ getWebsiteBreakdown (packages/api-client/src/generated/operations.ts:4686)",
+  "label": "FP",
+  "reason": "SQL query vs generated API client method"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "3f5cc5c920b267d1c12efe7a4d501ed70fa7dae7",
+  "report": "SIMILAR  FunnelBreakdown (src/app/(main)/websites/[websiteId]/(reports)/funnels/FunnelBreakdown.tsx:26) ≈ FunnelBreakdownParameters (src/queries/sql/funnels/getFunnel.ts:51)",
+  "label": "FP",
+  "reason": "UI component vs data layer type or query"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "3f5cc5c920b267d1c12efe7a4d501ed70fa7dae7",
+  "report": "SIMILAR  formatPercent (src/app/(main)/websites/[websiteId]/(reports)/funnels/FunnelExpandedView.tsx:37) ≈ formatPercent (src/app/(main)/websites/[websiteId]/google-ads/format.ts:30)",
+  "label": "TP",
+  "reason": "two percent formatters with the same name"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "3f5cc5c920b267d1c12efe7a4d501ed70fa7dae7",
+  "report": "SIMILAR  FunnelStepLabel (src/app/(main)/websites/[websiteId]/(reports)/funnels/FunnelStepLabel.tsx:5) ≈ FunnelStepFilter (src/queries/sql/funnels/getFunnel.ts:8)",
+  "label": "FP",
+  "reason": "UI component vs data layer type or query"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "3f5cc5c920b267d1c12efe7a4d501ed70fa7dae7",
+  "report": "SIMILAR  useFunnelChartQuery (src/components/hooks/queries/useFunnelQuery.ts:32) ≈ useRevenueChartQuery (src/components/hooks/queries/useRevenueChartQuery.ts:11)",
+  "label": "FP",
+  "reason": "query hooks for different endpoints and shapes"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "3f5cc5c920b267d1c12efe7a4d501ed70fa7dae7",
+  "report": "SIMILAR  FUNNEL_BREAKDOWN_FIELDS (src/lib/constants.ts:79) ≈ FunnelBreakdownParameters (src/queries/sql/funnels/getFunnel.ts:51)",
+  "label": "FP",
+  "reason": "constant list vs result type"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "19564c80fb9bc0cafbd180bf460b8e95be1bd2d2",
+  "report": "SIMILAR  AdsConnectionSelect (src/app/(main)/websites/[websiteId]/google-ads/AdsConnectionSelect.tsx:19) ≈ AdsConnection (src/components/hooks/queries/useAdsConnectionsQuery.ts:4)",
+  "label": "FP",
+  "reason": "select component vs data hook it consumes"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "c607e58d01052b3e94c022f92124b0e4f2d4b223",
+  "report": "SIMILAR  PAGE_SIZE (src/app/(main)/websites/[websiteId]/google-ads/GoogleAdsTable.tsx:57) ≈ PAGE_SIZE (src/app/(main)/websites/[websiteId]/annotations/AnnotationsModal.tsx:31)",
+  "label": "FP",
+  "reason": "generic page size constant in unrelated features"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "a66f86c7c51b7f0af264277639d8347d9ef4d2b8",
+  "report": "SIMILAR  GoogleAdsChart (src/app/(main)/websites/[websiteId]/google-ads/GoogleAdsChart.tsx:44) ≈ GoogleAdsReport (src/app/(main)/websites/[websiteId]/google-ads/GoogleAdsPage.tsx:89)",
+  "label": "FP",
+  "reason": "chart component vs page component"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "a66f86c7c51b7f0af264277639d8347d9ef4d2b8",
+  "report": "SIMILAR  GOOGLE_ADS_METRICS (src/app/(main)/websites/[websiteId]/google-ads/format.ts:75) ≈ GoogleAdsPage (src/app/(main)/websites/[websiteId]/google-ads/GoogleAdsPage.tsx:51)",
+  "label": "FP",
+  "reason": "metric table constant vs page component"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "e9f47d1b85049d98c72dd534c13f57a878a85533",
+  "report": "SIMILAR  GoogleAdsConversionsChart (src/app/(main)/websites/[websiteId]/google-ads/GoogleAdsConversionsChart.tsx:37) ≈ GoogleAdsConversionsTable (src/app/(main)/websites/[websiteId]/google-ads/GoogleAdsConversionsTable.tsx:16)",
+  "label": "FP",
+  "reason": "chart vs table"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "f41f01da053b51f4ab92cd5389ccdd26a7274466",
+  "report": "SIMILAR  updateLayout (src/app/(main)/websites/[websiteId]/events/BoardEventProperties.tsx:64) ≈ updateLayout (src/app/(main)/websites/[websiteId]/(reports)/utm/BoardUTM.tsx:51)",
+  "label": "TP",
+  "reason": "identical resize callback in two components"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "1d39cdefc2c462c51123f0ac61eaec7bdcb51abe",
+  "report": "DUP      scripts/build-geo.js:89-96 ≈ scripts/build-geo.js:151-158 (54 tokens, exact)",
+  "label": "TP",
+  "reason": "same tar entry handling twice"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "cd130e47cd0e4e1578fee229d48c90a06bcb6c6a",
+  "report": "DUP      src/permissions/team.ts:52-69 ≈ src/permissions/team.ts:102-119 (66 tokens, exact)",
+  "label": "TP",
+  "reason": "identical permission check sequence"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "825b4335e5c536d4eae291b462f58e73a2b3b914",
+  "report": "DUP      src/queries/sql/funnels/getFunnel.ts:435-455 ≈ src/queries/sql/funnels/getFunnel.ts:600-630 (65 tokens, exact)",
+  "label": "TP",
+  "reason": "same query assembly tail in two funnel queries"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "f41f01da053b51f4ab92cd5389ccdd26a7274466",
+  "report": "DUP      src/app/(main)/websites/[websiteId]/events/BoardEventProperties.tsx:70-88 ≈ src/app/(main)/websites/[websiteId]/replays/[replayId]/ReplayPlayer.tsx:70-88 (85 tokens, structural)",
+  "label": "TP",
+  "reason": "same ResizeObserver effect, could be a hook"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "44ae087445f43c050411c9808b3d859a92dd7dc6",
+  "report": "DUP      src/app/(main)/settings/preferences/PreferenceSettings.tsx:23-33 ≈ src/components/input/PreferencesButton.tsx:20-30 (73 tokens, exact)",
+  "label": "TP",
+  "reason": "same preference form rows in two places"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "44ae087445f43c050411c9808b3d859a92dd7dc6",
+  "report": "DUP      src/app/(main)/websites/[websiteId]/events/EventProperties.tsx:83-113 ≈ src/app/(main)/websites/[websiteId]/sessions/SessionProperties.tsx:60-90 (135 tokens, structural)",
+  "label": "TP",
+  "reason": "same filter panel layout in two property views"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "a2bf89900b2e0ecb01a924433c0b58fe109d1530",
+  "report": "DUP      src/app/(main)/websites/[websiteId]/(reports)/funnels/FunnelBreakdown.tsx:36-70 ≈ src/app/(main)/websites/[websiteId]/(reports)/goals/GoalBreakdown.tsx:22-56 (291 tokens, structural)",
+  "label": "TP",
+  "reason": "two breakdown components are near copies"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "a2bf89900b2e0ecb01a924433c0b58fe109d1530",
+  "report": "DUP      src/app/api/websites/[websiteId]/funnels/[funnelId]/breakdown/contract.ts:11-30 ≈ src/app/api/websites/[websiteId]/funnels/[funnelId]/chart/contract.ts:11-30 (105 tokens, structural)",
+  "label": "FP",
+  "reason": "declarative API contract definitions"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "a2bf89900b2e0ecb01a924433c0b58fe109d1530",
+  "report": "DUP      src/app/api/websites/[websiteId]/funnels/[funnelId]/breakdown/route.ts:15-27 ≈ src/app/api/websites/[websiteId]/funnels/[funnelId]/chart/route.ts:12-22 (146 tokens, exact)",
+  "label": "TP",
+  "reason": "same guard and parse sequence in route handlers"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "a2bf89900b2e0ecb01a924433c0b58fe109d1530",
+  "report": "DUP      src/app/api/websites/[websiteId]/goals/[goalId]/breakdown/route.ts:12-24 ≈ src/app/api/websites/[websiteId]/goals/[goalId]/chart/route.ts:12-22 (146 tokens, exact)",
+  "label": "TP",
+  "reason": "same guard and parse sequence in route handlers"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "a2bf89900b2e0ecb01a924433c0b58fe109d1530",
+  "report": "DUP      src/app/api/websites/[websiteId]/goals/[goalId]/summary/route.ts:8-23 ≈ src/app/api/websites/[websiteId]/goals/[goalId]/stats/route.ts:8-23 (201 tokens, exact)",
+  "label": "TP",
+  "reason": "same guard and parse sequence in route handlers"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "3f5cc5c920b267d1c12efe7a4d501ed70fa7dae7",
+  "report": "DUP      src/app/api/websites/[websiteId]/funnels/[funnelId]/breakdown/route.ts:15-27 ≈ src/app/api/websites/[websiteId]/funnels/[funnelId]/stats/route.ts:12-22 (146 tokens, exact)",
+  "label": "TP",
+  "reason": "same guard and parse sequence in route handlers"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "3f5cc5c920b267d1c12efe7a4d501ed70fa7dae7",
+  "report": "DUP      src/app/api/websites/[websiteId]/funnels/[funnelId]/times/route.ts:8-23 ≈ src/app/api/websites/[websiteId]/funnels/[funnelId]/stats/route.ts:8-23 (201 tokens, exact)",
+  "label": "TP",
+  "reason": "same guard and parse sequence in route handlers"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "f8b51b1d8c353a5ce6336e9ae6f9c56c1017d52c",
+  "report": "DUP      src/permissions/board.ts:164-263 ≈ src/permissions/pixel.ts:20-119 (420 tokens, structural)",
+  "label": "TP",
+  "reason": "same permission functions per entity type"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "19564c80fb9bc0cafbd180bf460b8e95be1bd2d2",
+  "report": "DUP      src/app/(main)/websites/[websiteId]/google-ads/GoogleAdsChart.tsx:51-57 ≈ src/app/(main)/websites/[websiteId]/search-console/SearchConsoleChart.tsx:36-43 (72 tokens, exact)",
+  "label": "TP",
+  "reason": "same chart setup lines in two chart components"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "19564c80fb9bc0cafbd180bf460b8e95be1bd2d2",
+  "report": "DUP      src/components/hooks/queries/useAdsConnectionsQuery.ts:29-39 ≈ src/components/hooks/queries/useGoogleAdsQuery.ts:109-119 (81 tokens, exact)",
+  "label": "TP",
+  "reason": "same response error handling in query hooks"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "9469bcc09bb02be5cbbabf8fed94830c59fb83fb",
+  "report": "DUP      src/app/api/links/route.ts:39-51 ≈ src/app/api/pixels/route.ts:32-44 (89 tokens, exact)",
+  "label": "TP",
+  "reason": "same request schema and parse in two create routes"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "c607e58d01052b3e94c022f92124b0e4f2d4b223",
+  "report": "DUP      src/components/hooks/queries/useGoogleAdsQuery.ts:99-116 ≈ src/components/hooks/queries/useSearchConsoleQuery.ts:62-79 (102 tokens, exact)",
+  "label": "TP",
+  "reason": "same response error handling in query hooks"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "a66f86c7c51b7f0af264277639d8347d9ef4d2b8",
+  "report": "DUP      src/app/(main)/websites/[websiteId]/google-ads/GoogleAdsTable.tsx:49-62 ≈ src/app/(main)/websites/[websiteId]/google-ads/GoogleAdsConversionsTable.tsx:29-41 (103 tokens, exact)",
+  "label": "TP",
+  "reason": "same table scaffolding in two ads tables"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "e9f47d1b85049d98c72dd534c13f57a878a85533",
+  "report": "DUP      src/app/(main)/websites/[websiteId]/google-ads/GoogleAdsConversionsChart.tsx:66-85 ≈ src/app/(main)/websites/[websiteId]/search-console/SearchConsoleChart.tsx:77-96 (82 tokens, exact)",
+  "label": "TP",
+  "reason": "same chart render tail in two chart components"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "825b4335e5c536d4eae291b462f58e73a2b3b914",
+  "report": "PATTERN  src/components/messages.ts:292-316 ≈ 15 files (100 tokens, structural)",
+  "label": "FP",
+  "reason": "message key map, declarative data"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "46f1fddf64847b68f53b868aca0422025153f4e2",
+  "report": "PATTERN  src/components/messages.ts:134-158 ≈ 15 files (99 tokens, structural)",
+  "label": "FP",
+  "reason": "message key map, declarative data"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "44ae087445f43c050411c9808b3d859a92dd7dc6",
+  "report": "PATTERN  src/app/(main)/links/LinkEditForm.tsx:132-147 ≈ 8 files (78 tokens, exact)",
+  "label": "TP",
+  "reason": "same cancel/save form footer in several edit forms"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "a2bf89900b2e0ecb01a924433c0b58fe109d1530",
+  "report": "PATTERN  src/app/api/websites/[websiteId]/funnels/[funnelId]/breakdown/route.ts:11-27 ≈ 20 files (193 tokens, structural)",
+  "label": "TP",
+  "reason": "same route guard sequence in several handlers"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "a2bf89900b2e0ecb01a924433c0b58fe109d1530",
+  "report": "PATTERN  src/app/api/websites/[websiteId]/goals/[goalId]/breakdown/route.ts:8-24 ≈ 20 files (193 tokens, structural)",
+  "label": "TP",
+  "reason": "same route guard sequence in several handlers"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "a2bf89900b2e0ecb01a924433c0b58fe109d1530",
+  "report": "PATTERN  src/app/api/websites/[websiteId]/goals/[goalId]/chart/route.ts:8-24 ≈ 20 files (212 tokens, structural)",
+  "label": "TP",
+  "reason": "same route guard sequence in several handlers"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "a2bf89900b2e0ecb01a924433c0b58fe109d1530",
+  "report": "PATTERN  src/app/api/websites/[websiteId]/goals/[goalId]/summary/route.ts:8-24 ≈ 20 files (212 tokens, structural)",
+  "label": "TP",
+  "reason": "same route guard sequence in several handlers"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "a2bf89900b2e0ecb01a924433c0b58fe109d1530",
+  "report": "PATTERN  src/components/messages.ts:241-265 ≈ 15 files (100 tokens, structural)",
+  "label": "FP",
+  "reason": "message key map, declarative data"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "f8b51b1d8c353a5ce6336e9ae6f9c56c1017d52c",
+  "report": "PATTERN  src/permissions/board.ts:185-228 ≈ 5 files (181 tokens, structural)",
+  "label": "TP",
+  "reason": "same permission function shape per entity type"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "f8b51b1d8c353a5ce6336e9ae6f9c56c1017d52c",
+  "report": "PATTERN  src/permissions/entity.ts:34-77 ≈ 5 files (181 tokens, structural)",
+  "label": "TP",
+  "reason": "same permission function shape per entity type"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "f8b51b1d8c353a5ce6336e9ae6f9c56c1017d52c",
+  "report": "PATTERN  src/permissions/link.ts:41-84 ≈ 5 files (181 tokens, structural)",
+  "label": "TP",
+  "reason": "same permission function shape per entity type"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "f8b51b1d8c353a5ce6336e9ae6f9c56c1017d52c",
+  "report": "PATTERN  src/permissions/pixel.ts:41-84 ≈ 5 files (181 tokens, structural)",
+  "label": "TP",
+  "reason": "same permission function shape per entity type"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "f8b51b1d8c353a5ce6336e9ae6f9c56c1017d52c",
+  "report": "PATTERN  src/permissions/website.ts:146-165 ≈ 6 files (78 tokens, structural)",
+  "label": "TP",
+  "reason": "same permission function shape per entity type"
+ },
+ {
+  "set": "test",
+  "repo": "umami",
+  "commit": "19564c80fb9bc0cafbd180bf460b8e95be1bd2d2",
+  "report": "PATTERN  src/components/messages.ts:416-440 ≈ 15 files (100 tokens, structural)",
+  "label": "FP",
+  "reason": "message key map, declarative data"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "dc7ea499cd356924fb6689b3702964a5869dbae9",
+  "report": "SIMILAR  ConfigureMobileBffRoutes (src/eShop.AppHost/AppHost.cs:64) ≈ ConfigureMobileBffRoutes (src/eShop.AppHost/Extensions.cs:88)",
+  "label": "FP",
+  "reason": "call site indexed as a definition"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "24e347949e65721e000e22cd3ca7edd976ba66a0",
+  "report": "SIMILAR  GetCatalogFacets (src/Catalog.API/Apis/CatalogApi.cs:168) ≈ GetCatalogAsync (src/ClientApp/Services/Catalog/CatalogMockService.cs:78)",
+  "label": "FP",
+  "reason": "server endpoint vs unrelated mock client method"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "24e347949e65721e000e22cd3ca7edd976ba66a0",
+  "report": "SIMILAR  CatalogFacetCount (src/Catalog.API/Model/CatalogFacets.cs:3) ≈ CatalogFacetCount (src/WebAppComponents/Catalog/CatalogFacets.cs:3)",
+  "label": "TP",
+  "reason": "identical record declared in API and web client"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "24e347949e65721e000e22cd3ca7edd976ba66a0",
+  "report": "SIMILAR  CatalogFacets (src/Catalog.API/Model/CatalogFacets.cs:5) ≈ CatalogFacets (src/WebAppComponents/Catalog/CatalogFacets.cs:5)",
+  "label": "TP",
+  "reason": "identical record declared in API and web client"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "24e347949e65721e000e22cd3ca7edd976ba66a0",
+  "report": "SIMILAR  onMove (src/WebApp/wwwroot/js/card-tilt.js:22) ≈ onDragMove (src/WebApp/wwwroot/js/chat-dock.js:109)",
+  "label": "FP",
+  "reason": "unrelated pointer handlers (card tilt vs window drag)"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "24e347949e65721e000e22cd3ca7edd976ba66a0",
+  "report": "SIMILAR  disable (src/WebApp/wwwroot/js/card-tilt.js:64) ≈ disable (src/WebApp/wwwroot/js/chat-eyes.js:98)",
+  "label": "FP",
+  "reason": "unrelated teardown functions with a common name"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "ae71a0610162c6712c885f64e7706a9b7b54f2ee",
+  "report": "SIMILAR  addProductToCart (e2e/cart-helpers.ts:3) ≈ AddToCart (src/WebApp/Components/Chatbot/ChatState.cs:137)",
+  "label": "FP",
+  "reason": "end-to-end test helper vs chatbot tool"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "318e03744f3fab19a5bd44ed37411489bc8f4c1d",
+  "report": "SIMILAR  ApplyQueryAttributes (src/ClientApp/ViewModels/OrderDetailViewModel.cs:61) ≈ ApplyQueryAttributes (src/ClientApp/ViewModels/CatalogItemViewModel.cs:23)",
+  "label": "FP",
+  "reason": "framework override implemented per view model"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "1c90ec9ca81049409cf887291f455a33d2a7a8f5",
+  "report": "SIMILAR  ConfigureMobileBffRoutes (src/eShop.AppHost/Extensions.cs:175) ≈ ConfigureMobileBffRoutes (src/eShop.AppHost/Program.cs:61)",
+  "label": "FP",
+  "reason": "call site indexed as a definition"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "b3b115bd902be68fee0bbd1f58ea4986202f8729",
+  "report": "SIMILAR  MapCatalogApi (src/Catalog.API/Apis/CatalogApi.cs:12) ≈ MapOrdersApiV1 (src/Ordering.API/Apis/OrdersApi.cs:7)",
+  "label": "FP",
+  "reason": "endpoint registration boilerplate of different services"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "b3b115bd902be68fee0bbd1f58ea4986202f8729",
+  "report": "SIMILAR  GetItemsBySemanticRelevanceV1 (src/Catalog.API/Apis/CatalogApi.cs:227) ≈ GetCatalogItemsWithSemanticRelevance (src/WebAppComponents/Services/ICatalogService.cs:12)",
+  "label": "FP",
+  "reason": "server endpoint vs client interface member"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "d00c942ca7238c4427f4dd3f8760702c6291753a",
+  "report": "SIMILAR  CatalogService (src/HybridApp/Services/CatalogService.cs:8) ≈ CatalogService (src/ClientApp/Services/Catalog/CatalogService.cs:9)",
+  "label": "TP",
+  "reason": "two catalog API clients doing the same job"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "24f488f24a8d69965a686d86080ff7cec0f38061",
+  "report": "SIMILAR  AddItemToBasket (src/ClientApp/Models/Basket/CustomerBasket.cs:11) ≈ AddBasketItemAsync (src/ClientApp/ViewModels/BasketViewModel.cs:59)",
+  "label": "FP",
+  "reason": "caller delegates to the other function"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "24f488f24a8d69965a686d86080ff7cec0f38061",
+  "report": "SIMILAR  ClearBasket (src/ClientApp/Models/Basket/CustomerBasket.cs:37) ≈ ClearBasketAsync (src/ClientApp/Services/Basket/BasketService.cs:99)",
+  "label": "FP",
+  "reason": "in-memory list clear vs remote basket delete"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "24f488f24a8d69965a686d86080ff7cec0f38061",
+  "report": "SIMILAR  ApplyQueryAttributes (src/ClientApp/ViewModels/CatalogItemViewModel.cs:23) ≈ ApplyQueryAttributes (src/ClientApp/ViewModels/Base/ViewModelBase.cs:31)",
+  "label": "FP",
+  "reason": "framework override implemented per view model"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "24f488f24a8d69965a686d86080ff7cec0f38061",
+  "report": "SIMILAR  ApplyQueryAttributes (src/ClientApp/ViewModels/CatalogItemViewModel.cs:23) ≈ ApplyQueryAttributes (src/ClientApp/ViewModels/LoginViewModel.cs:42)",
+  "label": "FP",
+  "reason": "framework override implemented per view model"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "24f488f24a8d69965a686d86080ff7cec0f38061",
+  "report": "SIMILAR  CatalogItemView (src/ClientApp/Views/CatalogItemView.xaml.cs:3) ≈ CatalogView (src/ClientApp/Views/CatalogView.xaml.cs:6)",
+  "label": "FP",
+  "reason": "XAML code-behind constructor boilerplate"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "318e03744f3fab19a5bd44ed37411489bc8f4c1d",
+  "report": "SIMILAR  ApplyQueryAttributes (src/ClientApp/ViewModels/OrderDetailViewModel.cs:61) ≈ ApplyQueryAttributes (src/ClientApp/ViewModels/Base/ViewModelBase.cs:31)",
+  "label": "FP",
+  "reason": "framework override implemented per view model"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "318e03744f3fab19a5bd44ed37411489bc8f4c1d",
+  "report": "SIMILAR  CatalogJsonContext (src/HybridApp/Services/CatalogJsonContext.cs:14) ≈ CatalogContext (src/Catalog.API/Infrastructure/CatalogContext.cs:8)",
+  "label": "FP",
+  "reason": "JSON serializer context vs EF DbContext"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "b3b115bd902be68fee0bbd1f58ea4986202f8729",
+  "report": "SIMILAR  GetAllItemsV1 (src/Catalog.API/Apis/CatalogApi.cs:116) ≈ GetCatalogItems (src/WebAppComponents/Services/ICatalogService.cs:10)",
+  "label": "FP",
+  "reason": "server endpoint vs client interface member"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "669682e724306a48f6c6ec4c8afea941658bf3a7",
+  "report": "DUP      src/Identity.API/UsersSeed.cs:12-28 ≈ src/Identity.API/UsersSeed.cs:52-68 (69 tokens, exact)",
+  "label": "TP",
+  "reason": "alice and bob seeding is a copy-paste routine"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "134625b29e4663f535c55a656c954a1e37010c1a",
+  "report": "DUP      src/Identity.API/Quickstart/Consent/ConsentController.cs:93-101 ≈ src/Identity.API/Quickstart/Device/DeviceController.cs:73-81 (56 tokens, exact)",
+  "label": "TP",
+  "reason": "same consent processing in two controllers"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "134625b29e4663f535c55a656c954a1e37010c1a",
+  "report": "DUP      src/Identity.API/Services/ProfileService.cs:12-18 ≈ src/Identity.API/Services/ProfileService.cs:26-31 (64 tokens, exact)",
+  "label": "TP",
+  "reason": "same subject lookup in two methods"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "913acea66708a59595351174cee9b29f37179d29",
+  "report": "DUP      src/Catalog.API/Program.cs:9-22 ≈ src/Ordering.API/Program.cs:4-17 (54 tokens, exact)",
+  "label": "FP",
+  "reason": "standard service startup configuration"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "24e347949e65721e000e22cd3ca7edd976ba66a0",
+  "report": "DUP      src/WebApp/wwwroot/js/catalog-sort.js:256-266 ≈ src/WebApp/wwwroot/js/chat-dock.js:223-233 (61 tokens, exact)",
+  "label": "TP",
+  "reason": "identical enhanced-navigation hook script"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "24e347949e65721e000e22cd3ca7edd976ba66a0",
+  "report": "DUP      src/WebApp/wwwroot/js/chat-dock.js:145-152 ≈ src/WebApp/wwwroot/js/chat-dock.js:153-160 (89 tokens, structural)",
+  "label": "FP",
+  "reason": "mirrored per-axis resize branches, not worth merging"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "24e347949e65721e000e22cd3ca7edd976ba66a0",
+  "report": "DUP      src/WebAppComponents/Services/CatalogService.cs:54-62 ≈ src/WebAppComponents/Services/CatalogService.cs:71-80 (78 tokens, exact)",
+  "label": "TP",
+  "reason": "identical query string building"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "318e03744f3fab19a5bd44ed37411489bc8f4c1d",
+  "report": "DUP      src/HybridApp/Services/CatalogService.cs:50-69 ≈ src/WebAppComponents/Services/CatalogService.cs:48-67 (71 tokens, exact)",
+  "label": "TP",
+  "reason": "identical query string building"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "a0eef0ab0e272011bb9561f093aad4f39f484a15",
+  "report": "DUP      src/Identity.API/UsersSeed.cs:33-51 ≈ src/Identity.API/UsersSeed.cs:78-96 (72 tokens, exact)",
+  "label": "TP",
+  "reason": "alice and bob seeding is a copy-paste routine"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "b3b115bd902be68fee0bbd1f58ea4986202f8729",
+  "report": "DUP      src/HybridApp/Services/CatalogService.cs:8-22 ≈ src/WebAppComponents/Services/CatalogService.cs:7-20 (97 tokens, exact)",
+  "label": "TP",
+  "reason": "two catalog service clients are near copies"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "aaf1857ec308726da3f2bcbc4f667c4486f7c91f",
+  "report": "DUP      src/Catalog.API/Apis/CatalogApi.cs:106-114 ≈ src/Catalog.API/Apis/CatalogApi.cs:260-268 (59 tokens, exact)",
+  "label": "TP",
+  "reason": "same pagination and result block in endpoints"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "d00c942ca7238c4427f4dd3f8760702c6291753a",
+  "report": "DUP      src/HybridApp/Services/CatalogService.cs:22-76 ≈ src/WebAppComponents/Services/CatalogService.cs:20-74 (284 tokens, exact)",
+  "label": "TP",
+  "reason": "two catalog service clients are near copies"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "24f488f24a8d69965a686d86080ff7cec0f38061",
+  "report": "DUP      src/ClientApp/Extensions/VisualElementExtensions.cs:21-38 ≈ src/ClientApp/Extensions/VisualElementExtensions.cs:198-215 (83 tokens, exact)",
+  "label": "TP",
+  "reason": "animation extension overloads repeat the same body"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "24f488f24a8d69965a686d86080ff7cec0f38061",
+  "report": "DUP      src/ClientApp/Extensions/VisualElementExtensions.cs:68-85 ≈ src/ClientApp/Extensions/VisualElementExtensions.cs:21-38 (83 tokens, exact)",
+  "label": "TP",
+  "reason": "animation extension overloads repeat the same body"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "24f488f24a8d69965a686d86080ff7cec0f38061",
+  "report": "DUP      src/ClientApp/Extensions/VisualElementExtensions.cs:115-132 ≈ src/ClientApp/Extensions/VisualElementExtensions.cs:21-38 (83 tokens, exact)",
+  "label": "TP",
+  "reason": "animation extension overloads repeat the same body"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "24f488f24a8d69965a686d86080ff7cec0f38061",
+  "report": "DUP      src/ClientApp/Extensions/VisualElementExtensions.cs:182-197 ≈ src/ClientApp/Extensions/VisualElementExtensions.cs:218-233 (77 tokens, exact)",
+  "label": "TP",
+  "reason": "animation extension overloads repeat the same body"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "24f488f24a8d69965a686d86080ff7cec0f38061",
+  "report": "DUP      src/ClientApp/Extensions/VisualElementExtensions.cs:304-319 ≈ src/ClientApp/Extensions/VisualElementExtensions.cs:41-67 (70 tokens, exact)",
+  "label": "TP",
+  "reason": "animation extension overloads repeat the same body"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "669682e724306a48f6c6ec4c8afea941658bf3a7",
+  "report": "DUP      src/Identity.API/UsersSeed.cs:8-46 ≈ src/Identity.API/UsersSeed.cs:48-86 (162 tokens, structural)",
+  "label": "TP",
+  "reason": "alice and bob seeding is a copy-paste routine"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "134625b29e4663f535c55a656c954a1e37010c1a",
+  "report": "DUP      src/Identity.API/Quickstart/Consent/ConsentController.cs:101-135 ≈ src/Identity.API/Quickstart/Device/DeviceController.cs:81-115 (164 tokens, exact)",
+  "label": "TP",
+  "reason": "same consent processing in two controllers"
+ },
+ {
+  "set": "test",
+  "repo": "eShop",
+  "commit": "134625b29e4663f535c55a656c954a1e37010c1a",
+  "report": "DUP      src/Identity.API/Quickstart/Consent/ConsentController.cs:135-156 ≈ src/Identity.API/Quickstart/Device/DeviceController.cs:115-136 (98 tokens, structural)",
+  "label": "TP",
+  "reason": "same consent processing in two controllers"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     insertNewIngredient (frontend/app/components/Domain/Recipe/RecipePage/RecipePageParts/RecipeParseDialog/ParseDialogReview.vue:78) = insertNewIngredient (frontend/app/composables/recipes/use-parse-ingredients-dialog.ts:422)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     handleCreateProvider (frontend/app/pages/admin/setup.vue:336) = handleCreateProvider (frontend/app/pages/group/index.vue:129)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     handleUpdateProvider (frontend/app/pages/admin/setup.vue:347) = handleUpdateProvider (frontend/app/pages/group/index.vue:140)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     handleDeleteProvider (frontend/app/pages/admin/setup.vue:358) = handleDeleteProvider (frontend/app/pages/group/index.vue:151)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     handleIsEditJson (frontend/app/pages/g/[groupSlug]/r/create/ai.vue:236) = handleIsEditJson (frontend/app/pages/g/[groupSlug]/r/create/html.vue:219)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     updateFoodAlias (frontend/app/pages/group/data/foods.vue:529) = updateUnitAlias (frontend/app/pages/group/data/units.vue:395)",
+  "label": "FP",
+  "reason": "small page handler over local state"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     editMeal (frontend/app/pages/household/mealplan/planner/edit.vue:204) = editMeal (frontend/app/pages/household/mealplan/planner/view.vue:113)",
+  "label": "FP",
+  "reason": "small page handler over local state"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     generate_id (mealie/alembic/versions/2026-05-18-16.27.05_2187537c52b8_add_table_for_ai_providers.py:55) = generate_id (mealie/alembic/versions/2026-10-15-20.11.05_a91720b8a7e7_add_ai_prompt_overrides.py:98)",
+  "label": "FP",
+  "reason": "migration files are self-contained on purpose"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     generate_id (mealie/alembic/versions/2026-10-31-16.43.22_071e03b4f851_backfill_missing_ai_provider_settings.py:24) = generate_id (mealie/alembic/versions/2026-05-18-16.27.05_2187537c52b8_add_table_for_ai_providers.py:55)",
+  "label": "FP",
+  "reason": "migration files are self-contained on purpose"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     _get_food (mealie/repos/repository_foods.py:29) = _get_unit (mealie/repos/repository_units.py:40)",
+  "label": "FP",
+  "reason": "one-line query on self.model in two repositories"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     wrap_headers_and_params (mealie/schema/group/ai_providers.py:63) = convert_extras_to_dict (mealie/schema/household/group_shopping_list.py:71)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     convert_extras_to_dict (mealie/schema/household/group_shopping_list.py:183) = wrap_headers_and_params (mealie/schema/group/ai_providers.py:63)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     convert_group_to_name (mealie/schema/household/household.py:93) = convert_household_to_name (mealie/schema/user/user.py:162)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     convert_extras_to_dict (mealie/schema/recipe/recipe.py:222) = wrap_headers_and_params (mealie/schema/group/ai_providers.py:63)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     convert_extras_to_dict (mealie/schema/recipe/recipe.py:359) = wrap_headers_and_params (mealie/schema/group/ai_providers.py:63)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     convert_extras_to_dict (mealie/schema/recipe/recipe_ingredient.py:81) = wrap_headers_and_params (mealie/schema/group/ai_providers.py:63)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "mealie",
+  "commit": "efc9de6",
+  "report": "SAME     convert_households_to_slugs (mealie/schema/recipe/recipe_ingredient.py:248) = _household_slugs (mealie/schema/recipe/recipe_organizers.py:26)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     handleRemoveHeader (apps/browser-extension/src/ServerAddressPage.tsx:56) = handleRemoveHeader (apps/mobile/app/server-address.tsx:62)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     Spinner (apps/browser-extension/src/Spinner.tsx:3) = LoadingSpinner (apps/web/components/ui/spinner.tsx:3)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     byListPathName (apps/browser-extension/src/components/BookmarkLists.tsx:12) = byListPathName (apps/mobile/components/lists/list-picker.tsx:36)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     Badge (apps/browser-extension/src/components/ui/badge.tsx:32) = Badge (apps/web/components/ui/badge.tsx:31)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     CommandShortcut (apps/browser-extension/src/components/ui/command.tsx:113) = CommandShortcut (apps/web/components/ui/command.tsx:133)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     useDebounce (apps/browser-extension/src/components/ui/dynamic-popover.tsx:26) = useDebounce (packages/shared-react/hooks/use-debounce.ts:3)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     progressUpdate (apps/cli/src/commands/dump.ts:41) = progressUpdate (apps/cli/src/commands/migrate.ts:45)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     progressUpdate (apps/cli/src/commands/wipe.ts:35) = progressUpdate (apps/cli/src/commands/dump.ts:41)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     canAddBookmarks (apps/mobile/app/dashboard/lists/[slug]/index.tsx:112) = canRemoveFromList (apps/mobile/lib/bulkSelection.ts:72)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     onEndReached (apps/mobile/components/bookmarks/UpdatingBookmarkList.tsx:77) = onEndReached (apps/mobile/lib/useBookmarkSearchState.ts:105)",
+  "label": "FP",
+  "reason": "small handler over local hook state"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     errorCode (apps/mobile/lib/offlineSync.ts:164) = errorCode (apps/mobile/lib/pendingBookmarks.ts:192)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     formatNumber (apps/web/app/settings/stats/page.tsx:64) = formatNumber (apps/web/components/subscription/QuotaProgress.tsx:23)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     getBreakpointConfig (apps/web/components/dashboard/bookmarks/BookmarksGrid.tsx:81) = getBreakpointConfig (apps/web/components/dashboard/bookmarks/BookmarksGridSkeleton.tsx:14)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     filterByName (apps/web/components/dashboard/bookmarks/ManageListsModal.tsx:39) = filterByName (apps/web/components/dashboard/preview/BookmarkListsField.tsx:36)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     onError (apps/web/components/dashboard/bookmarks/ManageListsModal.tsx:83) = onError (apps/web/components/dashboard/preview/BookmarkListsField.tsx:57)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     toggle (apps/web/components/dashboard/bookmarks/ManageListsModal.tsx:135) = toggle (apps/web/components/dashboard/preview/BookmarkListsField.tsx:89)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     getStatusColor (apps/web/components/settings/ImportSessionCard.tsx:42) = getStatusColor (apps/web/components/settings/ImportSessionDetail.tsx:78)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     getStatusIcon (apps/web/components/settings/ImportSessionCard.tsx:63) = getStatusIcon (apps/web/components/settings/ImportSessionDetail.tsx:99)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     statusLabels (apps/web/components/settings/ImportSessionCard.tsx:92) = statusLabels (apps/web/components/settings/ImportSessionDetail.tsx:306)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     hint (apps/web/components/settings/ReadingSettings.tsx:56) = hint (apps/web/components/settings/UserOptions.tsx:108)",
+  "label": "FP",
+  "reason": "small closure over local state"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     DropdownMenuShortcut (apps/web/components/ui/dropdown-menu.tsx:174) = CommandShortcut (apps/browser-extension/src/components/ui/command.tsx:113)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     getRandomPort (packages/benchmarks/src/startContainers.ts:9) = getRandomPort (packages/e2e_tests/setup/startContainers.ts:9)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     addMonthsUtc (packages/e2e_tests/utils/stripe.ts:222) = addMonthsUtc (packages/trpc/lib/referrals.ts:108)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ },
+ {
+  "set": "fresh",
+  "repo": "karakeep",
+  "commit": "641b3e5",
+  "report": "SAME     stringBool (packages/plugins/queue-restate/src/env.ts:3) = stringBool (packages/shared/configSchema.ts:30)",
+  "label": "TP",
+  "reason": "same body, one could be shared"
+ }
+]

@@ -1,79 +1,181 @@
 # lean-code
 
-A language-agnostic agent skill for **Claude Code, Codex and Antigravity** (open `SKILL.md` format).
-It makes AI-written code shorter, duplicate-free and algorithmically sane **without raising total token use**:
+[![tests](https://github.com/Ibrahim-Taskiran/lean-code/actions/workflows/test.yml/badge.svg)](https://github.com/Ibrahim-Taskiran/lean-code/actions/workflows/test.yml)
 
-- `find`: before writing, ask the project "does this already exist?" in ~200 tokens instead of reading files.
-- `check`: after writing, report only problems in the changed lines: similar existing symbols, copied code
-  (winnowing fingerprints), and over-complex functions (`lizard`, optional).
-- A short complexity gate and "write minimal" rules in `SKILL.md`.
+**Your coding agent says "done", but a test in another file is broken.** With lean-code the agent hears about it before you do,
+and corrects it.
 
-Design document (Turkish): [docs/lean-code-tasarim-dokumani.md](docs/lean-code-tasarim-dokumani.md).
+AI writes short code that fits your project. When it is done, a guard runs your tests and reports copies and unused code.
 
-## Requirements
+![Example. You: an empty table says "No Entries Found", make that "Nothing here yet". The agent changes it and says that it has not run the tests. lean-code answers that a test in another file fails. The agent corrects it. lean-code: 3 files, tests passed, no copies, no unused functions.](docs/demo.svg)
 
-Python 3.10+ (stdlib only). Optional: [universal-ctags](https://github.com/universal-ctags/ctags) (better symbols),
-`pip install lizard` (complexity check). Missing tools are skipped; a regex fallback covers ~20 languages.
+<sub>A real session with Claude Haiku 5.5 in [bulletproof-react](https://github.com/alan2207/bulletproof-react), shortened.</sub>
+
+A free plugin for **Claude Code**, **Codex** and **Antigravity**. It works with any programming language and sends
+nothing over the network. It is made for projects whose tests finish within two minutes. Without tests you still get the rules
+and the check for copies and unused code.
+
+```sh
+claude plugin install lean-code --marketplace Ibrahim-Taskiran/lean-code
+```
+
+It needs Python 3.9. Codex, Antigravity, the desktop app and how to remove it: [Install](#install).
+
+## What it does
+
+**Before the agent writes**, five short rules ask it to search the project first, write the smallest change, name things in
+the project's words, keep the messages that a user needs, and add one small test.
+
+**When the agent wants to finish**, the guard checks what has changed:
+
+- **Tests**: it runs your test command. If a test fails, only the lines of the failure go to the agent.
+- **Copies**: a new function does exactly what an existing one does, or a block is copied from another file.
+- **Unused**: the change removed the last use of a function, but the function is still there.
+
+The agent hears about each problem once and corrects it while it still knows what it did. If the change is clean, it hears
+nothing, so that costs 0 tokens. You get one line in any case.
+
+## Does it help?
+
+Measured with version 1.0.0 in more than 300 real Claude Code sessions in public projects:
+
+| | no skill | one line in `CLAUDE.md`* | [ponytail](https://github.com/DietrichGebert/ponytail) | lean-code |
+|---|---|---|---|---|
+| **A change breaks a test in another file**: all tests pass at the end | 12 of 24 | **24 of 24** | 12 of 24 | **24 of 24** |
+| the same with a stronger model, Sonnet 5.6 | 6 of 8 | **8 of 8** | 6 of 8 | **8 of 8** |
+| **A change removes the last use of a function**: the function is gone at the end | 0 of 8 | 0 of 8 | 0 of 8 | **8 of 8** |
+| **New feature**: added lines of code | 58 | 54 | 42 | **33** |
+| the same with Sonnet 5.6, larger features | 77 | | **57** | **58** |
+| **New project**: lines of code | 189 | | **161** | 170 |
+| New project: says that a list is empty and survives a damaged file | **6 of 6** | | 1 of 6 | **6 of 6** |
+| Cost per small change / new feature | $0.008 / $0.012 | $0.010 / $0.013 | $0.008 / $0.011 | $0.010 / $0.012 |
+
+<sub>* "Before you finish, run all tests of this project and fix what your change broke", with the test command. ponytail is
+version 5.3.3. All sessions solved their task, except one without a skill.</sub>
+
+What you should know about these numbers:
+
+- **The guard is rarely wrong.** In the 87 sessions with lean-code it reported something 26 times. 23 times the agent corrected
+  it, twice a test had failed at random, and once the agent kept a copy and said why.
+- The changes in the first three rows were **chosen** because the guard can find something there. That is rarer in daily work:
+  with the new features a test broke in 1 of 22 sessions.
+- The rules were adjusted on the tasks with new features. So in your project, expect less than the 39% shorter code that Haiku
+  wrote; with Sonnet it was 21%.
+- **It costs more when there is something to correct**, $0.002 to $0.005 per change with Haiku, and you wait for your tests. No
+  saving of tokens is proven.
+- The author wrote the tasks. Where nothing else is said, the model is Claude Haiku 5.5. In Antigravity, Gemini 4 neon ran the
+  tests by itself in all 20 sessions, so the guard found less to do: one broken test. With Codex it was only tested that
+  everything works.
+
+All numbers, misses and raw data: [with an agent](bench/results/ab.md), [without](bench/results/offline.md).
+
+## Why not something simpler?
+
+**One line in `CLAUDE.md`: "run all tests before you finish".** If broken tests are your only problem, take that line. It worked
+as well as the guard and cost the same. This is what it does not do:
+
+- **A result in any case.** With vitest or Create React App `npm test` can wait for changes and never end. In our React project
+  the agent waited ten minutes for it in 6 of 9 sessions. The guard starts the tests in a way that they end, and stops them
+  after two minutes.
+- **Shorter code.** With that line the agent writes as much as without it.
+- **Copies and unused functions.** The tests pass with both.
+
+**A Stop hook of your own that runs the tests.** That is the core of this plugin, and a good solution. lean-code adds what you
+would miss after a few days: it starts only when code has changed, sends only the lines of the failure, reports the same failure
+once, gives up after three rounds, and does not collide with a test run of the agent.
+
+**[ponytail](https://github.com/DietrichGebert/ponytail).** It gives the agent advice before it writes, and its review runs when
+somebody asks for it. The check of lean-code starts by itself, while the agent is still there to correct its work. If only the
+length of the code counts for you, there is no clear winner: ponytail is shorter in new projects, lean-code in existing ones
+with Haiku, and with Sonnet they are equal. The rules of lean-code add about 230 tokens to a session, those of ponytail about
+2,100. Take one of the two: in an earlier trial with both the code was longer than with lean-code alone.
 
 ## Install
 
+You need Python 3.9 or newer (`python --version` in a terminal shows it, `python3 --version` on macOS and Linux) and a
+project with git. If your project has no git yet, run `git init` in its folder.
+
+**Claude Code**
+
+1. Run this line in a terminal:
+
+   ```sh
+   claude plugin install lean-code --marketplace Ibrahim-Taskiran/lean-code
+   ```
+
+   In the desktop app, or if your version does not know `--marketplace`, type these two lines where you usually write your
+   request: `/plugin marketplace add Ibrahim-Taskiran/lean-code`, then `/plugin install lean-code@lean-code`.
+2. Open Claude Code in your project, or close it and open it again.
+3. Ask for a small change to the code. When the agent is done, you see a line that starts with `lean-code: 1 file`.
+
+To remove it: `claude plugin uninstall lean-code@lean-code`.
+
+**Codex**
+
+1. Run these two lines in a terminal:
+
+   ```sh
+   codex plugin marketplace add Ibrahim-Taskiran/lean-code
+   codex plugin add lean-code@lean-code
+   ```
+
+2. Open Codex, type `/hooks` and trust the two hooks, also after an update. Without that Codex does not run them.
+
+To remove it: `codex plugin remove lean-code@lean-code`.
+
+**Antigravity** (command line)
+
+1. Run this line in a terminal, then start `agy` in your project:
+
+   ```sh
+   agy plugin install https://github.com/Ibrahim-Taskiran/lean-code
+   ```
+
+2. Set your test command yourself, see below. Antigravity does not let the agent do it and has no place for the line that you
+   see in the other two.
+
+To remove it: `agy plugin uninstall lean-code`.
+
+**Any other agent** that reads `AGENTS.md`: [rules and commands without the plugin](docs/details.md#without-the-plugin).
+
+## Turn on the tests
+
+When your project has tests and the guard does not know the command, the agent asks you once per project. You approve or
+decline. You can also set the command yourself, in a terminal in your project. The second line turns it off again:
+
 ```sh
-git clone https://github.com/Ibrahim-Taskiran/lean-code
-cd your-project
-python /path/to/lean-code/lean-code/scripts/lean.py install --link claude          # .claude/skills/lean-code
-python /path/to/lean-code/lean-code/scripts/lean.py install --link claude --user   # ~/.claude/skills/lean-code
+git config lean-code.test "npm test"
+git config --unset lean-code.test
 ```
 
-`install` writes a 3-line rules block (generated from `SKILL.md`) into `AGENTS.md` / `CLAUDE.md`, and with
-`--link claude|codex|antigravity` places the skill folder as a symlink (Windows: junction, else `--copy`).
-The index lives in `<project>/.lean-code/` and ignores itself in git.
+**What you approve is the command, not the code that it starts.** The guard runs it after each change without asking again,
+also when the agent or a pulled branch has changed the test script. So turn it off before you work on code that you do not
+trust. A cloned repository cannot bring a command of its own: only your `.git/config` counts. If you let the agent run every
+git command without asking, you will not see the question.
 
-## Commands
+## What runs on your computer
 
-```text
-lean.py find "parse date time timestamp" "format money currency"   # one group per need, <= 8 hits each, 25 total
-lean.py check [files]                                              # default: files changed in git
-lean.py index                                                      # incremental; find/check call it anyway
-```
+Two Python files in [`lean-code/scripts`](lean-code/scripts) without other packages. They start at the beginning of a session
+and when the agent stops, and call git, ctags if you have it, and the test command that you have approved. They keep an index
+in `.lean-code/` in your project and notes in `.git/lean-code/`; you can delete both at any time. Nothing is sent anywhere, and
+there is no telemetry.
 
-Output examples:
+## Limits
 
-```text
-# parse date time timestamp
-src/utils/date.py:42 parse_date(text: str, fmt: str = ISO) -> date
-~ scripts/legacy/conv.js:9 toDate(s)            <- "~" = regex fallback, lower confidence
+- You wait for your tests after every change to the code. Tests that take more than 120 seconds are stopped and stay off until
+  you set another command, for example one that runs only the fast tests. Tests that need a running editor or device, such as
+  Unity tests, are not suited.
+- Tests that fail at random can send the agent after an error that it did not make.
+- The guard starts when code has changed. A change to JSON, YAML or CSS files alone does not start the tests.
+- If more than 60 files changed, the guard only runs the tests, also in repositories with more than 5000 files. There,
+  `lean.py index` once turns on the rest.
+- `UNUSED` compares names. A function that only a framework calls can be reported although it is needed.
+- Two agents that work in the same folder at the same time hear about each other's changes.
 
-SIMILAR  formatDate (src/ui/table.ts:12) ≈ format_date (src/utils/date.py:30)
-DUP      src/api/orders.ts:88-101 ≈ src/api/invoices.ts:40-53 (46 tokens, exact)
-PATTERN  src/api/x.ts:10-30 ≈ 7 files (95 tokens, exact)
-CCN      src/core/pricing.py:12 compute_total ccn=14 (limit 10)
-```
+## More
 
-No output from `check` means no problems.
+- [Details](docs/details.md): the commands, how it works, what it stores, differences between the agents.
+- [Design](docs/design.md): why the parts look the way they do, and which ideas were dropped.
+- [Changelog](CHANGELOG.md). Tests: `python -m unittest discover -s tests`.
 
-## How it works (short)
-
-- **Index**: SQLite (WAL). Git-aware change detection: `git diff <last HEAD> HEAD` + `git status`, so an
-  update costs O(changed files); falls back to a stat/hash scan. Symbols from one batched ctags call,
-  per-file regex fallback. Name, path and doc-comment tokens go into an inverted index.
-- **find**: token + prefix (4+ chars) lookup, name matches weigh double, ties prefer short names and non-test code.
-- **check / DUP**: robust winnowing (k=20, w=20) on two token streams: exact (identifiers kept, >= 39 tokens)
-  and structural (identifiers renamed, >= 78 tokens). Each fingerprint hit is extended token by token, so
-  lengths are exact. Imports, type-only blocks, generated files and tests are ignored. Fingerprints shared by
-  5+ files are a pattern: short ones are ignored, long ones are reported once as `PATTERN`.
-- **check / SIMILAR**: new symbols (defined on changed lines, absent from `HEAD`) are matched by name tokens.
-
-## Tests
-
-```sh
-python -m unittest discover -s tests
-```
-
-## Status
-
-v0.2: `install`, `index`, `find`, `check` (SIMILAR, DUP, PATTERN, CCN). Next: measurements (design doc, section 8),
-then tree-sitter + `impact` (v0.3).
-
-## License
-
-MIT
+MIT License.
