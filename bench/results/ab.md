@@ -151,6 +151,12 @@ for an instruction about its own answers and changed nothing.
 Copies are rare: apart from the two in the larger features, the guard found none in the 22 sessions with new features. How
 often its reports are right is measured without an agent in [offline.md](offline.md).
 
+### How often the guard speaks, and is it right?
+
+In the 87 Claude Code sessions with lean-code it reported something 26 times: 18 times failing tests, 6 times a function
+without a use, twice a copied block. **23 times the agent corrected something.** Twice a test had failed at random, and one
+copy was kept with a reason. In 7 of the 14 new projects it also asked once for the test command.
+
 ### Antigravity (Gemini 4 neon medium, 20 sessions)
 
 The eight small changes, one session per setup, with the command line version 1.6.6 in the free quota.

@@ -12,7 +12,8 @@ AI writes short code that fits your project. When it is done, a guard runs your 
 <sub>A real session with Claude Haiku 5.5 in [bulletproof-react](https://github.com/alan2207/bulletproof-react), shortened.</sub>
 
 A free plugin for **Claude Code**, **Codex** and **Antigravity**. It works with any programming language and sends
-nothing over the network.
+nothing over the network. It is made for projects whose tests finish within two minutes. Without tests you still get the rules
+and the check for copies and unused code.
 
 ## What it does
 
@@ -51,6 +52,8 @@ Measured with version 1.0.0 in more than 300 real Claude Code sessions in public
 
 What you should know about these numbers:
 
+- **The guard is rarely wrong.** In the 87 sessions with lean-code it reported something 26 times. 23 times the agent corrected
+  it, twice a test had failed at random, and once the agent kept a copy and said why.
 - The small changes were **chosen** because they break a test in another file. That is rarer in daily work: with the new
   features it happened in 1 of 22 sessions.
 - The rules were adjusted on the tasks with new features. So in your project, expect less than the 39% shorter code that Haiku
