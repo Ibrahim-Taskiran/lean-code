@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""lean-code CLI: install | index | find | check | hook.
+"""lean-code CLI: install | index | check | hook.
 
 Output is bounded and terse on purpose: it is read by coding agents and every line costs tokens.
 """
@@ -27,13 +27,13 @@ os.environ['NoDefaultCurrentDirectoryInExePath'] = '1'  # Windows: do not run a 
 os.environ['GIT_OPTIONAL_LOCKS'] = '0'   # a look at the changes must not get in the way of a commit
 
 VERSION = '1.0.0'
-SCHEMA = '5'
+SCHEMA = '6'
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_BYTES = 1_000_000
 SKIP_DIRS = {'node_modules', '.venv', 'venv', 'build', 'dist', '.git', 'target', 'bin', 'obj', '.lean-code',
              '__pycache__', '.idea', '.vs', '.vscode', 'Library', 'Temp', '.godot', 'vendor', '.next', 'coverage', 'htmlcov',
              'playwright-report'}
-FIND_PER_GROUP, FIND_TOTAL, CHECK_TOTAL = 8, 25, 25
+CHECK_TOTAL = 25
 MAX_FILES = 5000               # the guard does not index a larger project, no command walks a larger folder without git
 HOOK_ROUNDS = 3                # the guard sends the agent back at most this often per turn
 HOOK_ADVICE = {
@@ -62,16 +62,12 @@ _TEST_PATH = re.compile(
 DDL = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, mtime_ns INT, size INT, hash BLOB);
-CREATE TABLE IF NOT EXISTS symbols (id INTEGER PRIMARY KEY, path TEXT, line INT, kind TEXT, name TEXT,
-                                    signature TEXT, source TEXT);
-CREATE TABLE IF NOT EXISTS tokens (token TEXT, symbol_id INT, w INT);
+CREATE TABLE IF NOT EXISTS symbols (path TEXT, line INT, kind TEXT, name TEXT);
 CREATE TABLE IF NOT EXISTS fp (mode INT, hash INT, path TEXT, pos INT, line INT, eline INT);
 CREATE TABLE IF NOT EXISTS bodies (hash INT, path TEXT, line INT, eline INT, name TEXT, kind TEXT);
 CREATE INDEX IF NOT EXISTS ix_body ON bodies(hash);
 CREATE INDEX IF NOT EXISTS ix_body_path ON bodies(path);
 CREATE INDEX IF NOT EXISTS ix_sym_path ON symbols(path);
-CREATE INDEX IF NOT EXISTS ix_tok ON tokens(token);
-CREATE INDEX IF NOT EXISTS ix_tok_sym ON tokens(symbol_id);
 CREATE INDEX IF NOT EXISTS ix_fp ON fp(mode, hash);
 CREATE INDEX IF NOT EXISTS ix_fp_path ON fp(path);
 """
@@ -241,21 +237,13 @@ def index(db, root):
     db.execute('BEGIN IMMEDIATE')
     try:
         for p in removed | set(changed):
-            db.execute('DELETE FROM tokens WHERE symbol_id IN (SELECT id FROM symbols WHERE path=?)', (p,))
             db.execute('DELETE FROM symbols WHERE path=?', (p,))
             db.execute('DELETE FROM fp WHERE path=?', (p,))
             db.execute('DELETE FROM bodies WHERE path=?', (p,))
             db.execute('DELETE FROM files WHERE path=?', (p,))
         for p, (st, h, text) in changed.items():
             db.execute('INSERT INTO files VALUES (?,?,?,?)', (p, st.st_mtime_ns, st.st_size, h))
-            path_toks = [t for t in ex.ident_tokens(p.rsplit('.', 1)[0]) if t not in ex.STOP]
-            for line, kind, name, sig, src, doc in syms.get(p, ()):
-                sid = db.execute('INSERT INTO symbols (path, line, kind, name, signature, source) VALUES (?,?,?,?,?,?)',
-                                 (p, line, kind, name, sig, src)).lastrowid
-                toks = {t: 1 for t in path_toks}
-                toks.update({t: 1 for t in ex.ident_tokens(doc) if len(t) > 2 and t not in ex.STOP})
-                toks.update({t: 2 for t in ex.ident_tokens(name)})
-                db.executemany('INSERT INTO tokens VALUES (?,?,?)', [(t, sid, w) for t, w in toks.items()])
+            db.executemany('INSERT INTO symbols VALUES (?,?,?,?)', [(p, *s) for s in syms.get(p, ())])
             if not ex.is_generated(p, text):
                 if not is_test(p):
                     db.executemany('INSERT INTO bodies VALUES (?,?,?,?,?,?)',
@@ -278,52 +266,6 @@ def cmd_index(a):
     n, secs = index(db, root)
     s, f = db.execute('SELECT COUNT(*), COUNT(DISTINCT path) FROM symbols').fetchone()
     print(f'index: {n} files updated, {s} symbols in {f} files, {secs:.1f} s')
-
-
-# ---------------------------------------------------------------- find
-
-def _lookup(db, term):
-    """{symbol_id: weight} for one query token; prefix match for terms of 4+ chars."""
-    if len(term) >= 4:
-        hi = term[:-1] + chr(ord(term[-1]) + 1)
-        rows = db.execute('SELECT symbol_id, MAX(w) FROM tokens WHERE token>=? AND token<? GROUP BY symbol_id',
-                          (term, hi))
-    else:
-        rows = db.execute('SELECT symbol_id, MAX(w) FROM tokens WHERE token=? GROUP BY symbol_id', (term,))
-    return dict(rows)
-
-
-def search(db, query, limit):
-    terms = list(dict.fromkeys(ex.ident_tokens(query)))
-    score = {}
-    for t in terms:
-        for sid, w in _lookup(db, t).items():
-            score[sid] = score.get(sid, 0) + w
-    if not score:
-        return []
-    top = sorted(score.items(), key=lambda x: -x[1])[:limit * 20]
-    ph = ','.join('?' * len(top))
-    rows = {r[0]: r[1:] for r in db.execute(f'SELECT id, path, line, signature, source, name FROM symbols WHERE id IN ({ph})',
-                                            [s for s, _ in top])}
-    ranked = sorted((-sc, is_test(rows[s][0]), len(rows[s][4]), rows[s][0], rows[s][1], s) for s, sc in top if s in rows)
-    return [rows[r[-1]] for r in ranked[:limit]]
-
-
-def cmd_find(a):
-    root = find_root(a.root or os.getcwd())
-    db = open_db(root)
-    n, secs = index(db, root)
-    if secs > 1:
-        print(f'index: {n} files, {secs:.1f} s')
-    budget = FIND_TOTAL
-    for q in a.queries:
-        print(f'# {q}')
-        hits = search(db, q, min(FIND_PER_GROUP, budget)) if budget else []
-        if not hits:
-            print('(no match)')
-        for path, line, sig, src, _ in hits:
-            print(f"{'~ ' if src == 'regex' else ''}{path}:{line} {sig}")
-        budget -= len(hits)
 
 
 # ---------------------------------------------------------------- check
@@ -745,7 +687,7 @@ def _session_rules(root, source):
     files = [os.path.join(root, t) for t in ('AGENTS.md', 'CLAUDE.md')]
     if source in ('resume', 'fork') or any(os.path.isfile(f) and 'lean:rules-start' in (read_text(f)[1] or '') for f in files):
         return None
-    return {'hookSpecificOutput': {'hookEventName': 'SessionStart', 'additionalContext': _rules(SKILL_DIR.replace(os.sep, '/'))}}
+    return {'hookSpecificOutput': {'hookEventName': 'SessionStart', 'additionalContext': _rules()}}
 
 
 def _check_turn(root, changed, base, memory, again):
@@ -855,25 +797,10 @@ def _place(src, dest, copy):
     return f'{dest}: copied (re-run with --copy after updating the skill)'
 
 
-def _rules(skill_dir):
-    """The rules block of SKILL.md for an agent that finds the skill in skill_dir; None drops the search command."""
+def _rules():
+    """The rules block of SKILL.md."""
     with open(os.path.join(SKILL_DIR, 'SKILL.md'), encoding='utf-8') as f:
-        lines = _RULES.search(f.read()).group(1).strip().splitlines()
-    if skill_dir is None:
-        lines = [x for x in lines if '<skill_dir>' not in x]
-    text = '\n'.join(lines).replace('<skill_dir>', skill_dir or '')
-    if os.name != 'nt':
-        text = text.replace('`python ', '`python3 ')
-    return f'<!-- lean:rules-start -->\n## Lean code\n{text}\n<!-- lean:rules-end -->\n'
-
-
-def _installed_at(root, user):
-    """Path of the skill without anything personal: a rules file is usually shared."""
-    for project_dir, user_dir in LINK_DEST.values():
-        place = user_dir if user else project_dir
-        if place and os.path.isfile(os.path.join(root, os.path.expanduser(place), 'lean-code', 'scripts', 'lean.py')):
-            return place.replace('~', '$HOME') + '/lean-code'
-    return None
+        return f'<!-- lean:rules-start -->\n## Lean code\n{_RULES.search(f.read()).group(1)}<!-- lean:rules-end -->\n'
 
 
 def cmd_install(a):
@@ -885,7 +812,7 @@ def cmd_install(a):
             print(f'{tool}: no known user-level path, use project level')
             continue
         print(_place(SKILL_DIR, os.path.join(base, 'lean-code'), a.copy))
-    block = _rules(_installed_at(root, a.user))
+    block = _rules()
     if a.user and not a.target:
         targets = []  # user-level install: do not touch the current project's rules files
     else:
@@ -917,8 +844,7 @@ def main(argv=None):
             s.reconfigure(encoding='utf-8', errors='replace')
         except (AttributeError, ValueError):
             pass
-    ap = argparse.ArgumentParser(prog='lean.py', description='lean-code: find code that already exists, check your changes',
-                                 epilog='example: lean.py find "parse date" "format money"')
+    ap = argparse.ArgumentParser(prog='lean.py', description='lean-code: check your changes for copied and unused code')
     ap.add_argument('--root', help='project root (default: git top level or cwd)')
     ap.add_argument('--version', action='version', version=VERSION)
     sub = ap.add_subparsers(dest='cmd', metavar='command')
@@ -928,8 +854,6 @@ def main(argv=None):
     p.add_argument('--user', action='store_true', help='with --link: user-level skill folder')
     p.add_argument('--copy', action='store_true', help='with --link: copy instead of symlink')
     sub.add_parser('index', help='update the symbol index incrementally')
-    p = sub.add_parser('find', help='search existing symbols; one argument per need')
-    p.add_argument('queries', nargs='+')
     p = sub.add_parser('check', help='report copied code and functions without a use in changed files')
     p.add_argument('files', nargs='*', help='default: files changed in git')
     sub.add_parser('hook', help='for SessionStart (prints the rules) and Stop (checks the change); reads the event on stdin')
@@ -940,7 +864,7 @@ def main(argv=None):
     if a.root:
         a.root = os.path.abspath(a.root)
     try:
-        return {'install': cmd_install, 'index': cmd_index, 'find': cmd_find, 'check': cmd_check, 'hook': cmd_hook}[a.cmd](a) or 0
+        return {'install': cmd_install, 'index': cmd_index, 'check': cmd_check, 'hook': cmd_hook}[a.cmd](a) or 0
     except (OSError, sqlite3.Error) as e:   # sys.exit prints one line instead of a traceback
         if not _damaged(e):
             return f'lean-code: {e}'

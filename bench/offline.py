@@ -1,6 +1,6 @@
 """Offline (no LLM) quality measurements for lean-code.
 
-python -I bench/offline.py <recall|replay|latency|score> --skill-scripts DIR --repos DIR --work DIR
+python -I bench/offline.py <replay|latency|score> --skill-scripts DIR --repos DIR --work DIR
 --repos holds the clones click, bulletproof-react, eShopOnWeb, django; --work takes raw output.
 """
 import argparse, contextlib, io, json, os, re, shutil, sqlite3, statistics, subprocess, sys, time
@@ -22,35 +22,6 @@ def git(repo, *args):
 
 def drop_index(root):
     shutil.rmtree(os.path.join(root, '.lean-code'), ignore_errors=True)
-
-
-def recall(a, lean):
-    """Queries were written by a model that saw only the `need` sentence, not the code."""
-    cases = json.load(open(os.path.join(HERE, 'find_cases.json'), encoding='utf-8'))
-    real = lean.ex.ctags_path()
-    for mode in ('ctags', 'regex'):
-        lean.ex._ctags = real if mode == 'ctags' else ''
-        total = {}
-        for repo in dict.fromkeys(c['repo'] for c in cases):
-            root = os.path.join(a.repos, repo)
-            drop_index(root)
-            db = lean.open_db(root)
-            lean.index(db, root)
-            mine = [c for c in cases if c['repo'] == repo]
-            row = {'n': 0, '@8': 0, '@5': 0, '@3': 0, 'file@8': 0}
-            for c in mine:
-                # bulletproof-react holds the same helper in three parallel apps: any of them counts
-                key = (lambda p: p.split('/src/')[-1]) if repo == 'bulletproof-react' else (lambda p: p)
-                hits = lean.search(db, c['query'], 8)
-                there = [key(h[0]) == key(c['path']) for h in hits]
-                rank = next((i for i, h in enumerate(hits, 1) if there[i - 1] and h[4].split('.')[-1] == c['name']), 99)
-                for k, v in (('n', 1), ('@8', rank <= 8), ('@5', rank <= 5), ('@3', rank <= 3), ('file@8', any(there))):
-                    row[k] += v
-            db.close()
-            print(mode, mine[0]['set'], repo, row, flush=True)
-            for k, v in row.items():
-                total.setdefault(mine[0]['set'], dict.fromkeys(row, 0))[k] += v
-        print(mode, total)
 
 
 def code_commits(repo, family, n):
@@ -138,7 +109,7 @@ def latency(a, lean):
         rel, text = APPEND[repo]
         path = os.path.join(root, rel)
         orig = open(path, 'rb').read()
-        t = {'first_index': [], 'find_nochange': [], 'find_1changed': [], 'check_1changed': []}
+        t = {'first_index': [], 'check_1changed': []}
         for _ in range(5):
             drop_index(root)
             t['first_index'].append(timed(a.skill_scripts, root, 'index'))
@@ -148,12 +119,7 @@ def latency(a, lean):
         symbols = n.execute('SELECT COUNT(*) FROM symbols').fetchone()[0]
         n.close()
         try:
-            for _ in range(5):
-                t['find_nochange'].append(timed(a.skill_scripts, root, 'find', 'parse date string'))
             for i in range(5):
-                open(path, 'wb').write(orig + text.format(i=i).encode())
-                t['find_1changed'].append(timed(a.skill_scripts, root, 'find', 'parse date string'))
-            for i in range(5, 10):
                 open(path, 'wb').write(orig + text.format(i=i).encode())
                 t['check_1changed'].append(timed(a.skill_scripts, root, 'check', path))   # absolute: relative paths resolve against cwd, not --root
         finally:
@@ -164,7 +130,7 @@ def latency(a, lean):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['recall', 'replay', 'latency', 'score'])
+    ap.add_argument('cmd', choices=['replay', 'latency', 'score'])
     for x in ('--skill-scripts', '--repos', '--work'):
         ap.add_argument(x, required=True, type=os.path.abspath)
     ap.add_argument('--commits', type=int, default=40)

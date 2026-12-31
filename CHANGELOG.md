@@ -18,14 +18,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     command once, and the user approves or declines it.
   - It looks for copies (`SAME`, exact `DUP`) and for unused functions.
 - The plugin gives the agent the rules at session start, unless `AGENTS.md` or `CLAUDE.md` has them.
-- Rules for naming and for the messages that a user needs; the rules block names the `find` command.
+- Rules for naming and for the messages that a user needs.
 - The JavaScript inside `.html` files is indexed and checked.
 - Plugin manifests for Claude Code (also read by Codex) and for Antigravity; CI on Linux, Windows and macOS.
-- Accented identifiers are folded (`günlükRapor` matches "gunluk rapor").
 - Offline benchmark (`bench/offline.py`) and A/B harness (`bench/ab.py`) with their results.
 
 ### Removed
 
+- `find` and its line in the rules: without them agents reused existing code just as often and wrote no more
+  (`bench/results/ab.md`, round 5). The agent searches with its own tools.
 - `SIMILAR`: 74% false alarms on unseen repositories, also after limiting it to identical names.
 - `CCN` / lizard check, the `impact` stub and the `references/` files: no use in 15 measured tasks.
 - The rules about loops and complexity: the two tasks that need them were solved well without them.
@@ -49,8 +50,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `--root` pointing at a subdirectory of a git repository silently missed changes.
 - `check` prints a note for paths it cannot check instead of looking clean; paths may be relative to the root, or go through a
   symbolic link or a short Windows name.
-- `find` and `check` stop with an explanation in a folder without git that has more than 5000 files, for example your home
-  folder, instead of reading all of it. `lean.py` without a command shows the help.
+- `check` stops with an explanation in a folder without git that has more than 5000 files, for example your home folder,
+  instead of reading all of it. `lean.py` without a command shows the help.
 - An installed copy of the skill is no longer indexed or checked as project code.
 - `install --copy` refreshes an earlier copy.
 - `.tsx`, `.mts` and `.cts` files, arrow functions and exported constants are indexed.

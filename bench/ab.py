@@ -7,7 +7,7 @@
   ab.py report runs.jsonl [more.jsonl ...]
 
 Arms: off = nothing; on = skill folder + rules block; rules = rules block only; plugin = this repository as a plugin
-(rules, search and guard, which gets the command of the project's own tests); any other name = a plugin from --plugin NAME=DIR.
+(rules and guard, which gets the command of the project's own tests); any other name = a plugin from --plugin NAME=DIR.
 """
 import argparse
 import csv
@@ -17,7 +17,6 @@ import os
 import random
 import re
 import shutil
-import sqlite3
 import statistics
 import subprocess
 import sys

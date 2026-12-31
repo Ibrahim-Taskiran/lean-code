@@ -1,7 +1,6 @@
 # Offline measurement (no agent sessions)
 
-Script: `bench/offline.py`. Data: `find_cases.json` (120 needs with blind queries), `check_labels.json` (261 labelled
-reports). Windows 11, Python 3.13, Universal Ctags 6.1.0. `dev` repositories were used for tuning, `test` repositories
+Script: `bench/offline.py`. Data: `check_labels.json` (261 labelled reports). Windows 11, Python 3.13, Universal Ctags 6.1.0. `dev` repositories were used for tuning, `test` repositories
 were not seen before the measurement. `fresh` repositories were cloned after the rules for `SAME` were final, `fresh 2`
 after the last change to `SIMILAR`.
 
@@ -11,19 +10,6 @@ after the last change to `SIMILAR`.
 | test | encode/httpx (e347fb5), umami-software/umami (71b7be5), dotnet/eShop (f75cb1d) |
 | fresh | mealie-recipes/mealie (efc9de6), karakeep-app/karakeep (641b3e5), Kareadita/Kavita (7acdd6b) |
 | fresh 2 | documenso/documenso (1af8027), searxng/searxng (66aa12c), paperless-ngx/paperless-ngx (ec954f8) |
-
-## `find`: is the needed helper in the first 8 hits? Target: 80%
-
-One model described the need, a second one that never saw the code wrote the query.
-
-| Set | Right symbol | Right file |
-|---|---|---|
-| dev | 47/60 (78%) | 50/60 (83%) |
-| test | **36/60 (60%)** | 47/60 (78%) |
-
-**Target missed.** v0.2 found 38/60 on the test set, so the later fixes did not help here. The search matches words, not
-meaning. Tried without a real gain: stemming, rarity weights, name coverage, a limit per file. Indexing function bodies
-found 7 more of 120 and would enlarge the index; not added. Regex and ctags extraction score the same (36/60).
 
 ## `check`: share of false alarms. Target: at most 20%
 
@@ -119,6 +105,7 @@ model. Codex runs hooks in PowerShell there, so the command for Windows has to w
 
 | Idea | Result |
 |---|---|
+| `find`, a search by words in names, paths and comments (removed in 1.0.0) | the right symbol was in the first 8 hits for 36 of 60 needs (60%) on unseen repositories, target 80%. Sessions with an agent showed no use either, see [round 5](ab.md). Queries and script: commit 455ee60 |
 | A hint by name while the agent writes | named the right helper in 2 of 22 missed cases |
 | A twin of the changed function that did not get the change | 24 reports, 4 of the twins got it later |
 | Files that usually change together | 5.2% of the commits, mostly in one repository |
@@ -127,12 +114,12 @@ model. Codex runs hooks in PowerShell there, so the command for Windows has to w
 
 ## Speed (v0.2, median of 5, new process)
 
-| Repository | Symbols | First index | `find`, no change | `check`, 1 file |
-|---|---|---|---|---|
-| click | 2 119 | 1.4 s | 0.21 s | 0.55 s |
-| django | 44 654 | 28.0 s | 0.23 s | 0.64 s |
+| Repository | Symbols | First index | `check`, 1 file |
+|---|---|---|---|
+| click | 2 119 | 1.4 s | 0.55 s |
+| django | 44 654 | 28.0 s | 0.64 s |
 
 ## Limits
 
-One rater per label, no second opinion. The writer of the needs knew the helper names. All repositories are public and
+One rater per label, no second opinion. All repositories are public and
 may be known to the models. Missed duplicates were not measured.

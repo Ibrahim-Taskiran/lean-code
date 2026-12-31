@@ -42,7 +42,6 @@ So it gives **shorter code at about the same cost**. What the numbers do not sho
   Two of the five rules were changed because of that, so **the rules are newer than the numbers**.
 - **No token saving is proven**, and the differences to ponytail are not certain. It was one run per task, 18 tasks with
   Claude Haiku 5.5 and two small new projects with Haiku 5.5 and Sonnet 5.6.
-- **`find`** ran in only 7 of the 18 tasks, and reuse was not better in those.
 - **The guard** in its present form has not been measured with an agent. What is known: 28 of 105 sessions ended without a
   test run after the last edit. Of 66 results 3 failed the project's own tests, two with an older lean-code and one with
   ponytail. Of 30 functions that it called unused in the history of eight public repositories, 28 were never used again; it

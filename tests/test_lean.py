@@ -91,15 +91,14 @@ class Base(unittest.TestCase):
             git(self.root, 'add', '.')
             git(self.root, 'commit', '-qm', 'init')
 
+    def symbols(self, start=None):
+        """'path:line name' of all symbols, after an update of the index that starts in this folder"""
+        run(start or self.root, 'index')
+        with contextlib.closing(sqlite3.connect(os.path.join(self.root, '.lean-code', 'index.db'))) as db:
+            return {f'{path}:{line} {name}' for path, line, name in db.execute('SELECT path, line, name FROM symbols')}
 
-class TestTokens(unittest.TestCase):
-    def test_ident_tokens(self):
-        self.assertEqual(ex.ident_tokens('parseDateString'), ['parse', 'date', 'string'])
-        self.assertEqual(ex.ident_tokens('günlükRapor sayısı'), ['gunluk', 'rapor', 'sayisi'])
-        self.assertEqual(ex.ident_tokens('HTTPServer'), ['http', 'server'])
-        self.assertEqual(ex.ident_tokens('user_id'), ['user', 'id'])
-        self.assertEqual(ex.ident_tokens('get-user-ID'), ['get', 'user', 'id'])
 
+class TestExtract(unittest.TestCase):
     def test_names_of_test_files(self):
         for path in ('test.js', 'tests.py', 'lib/spec.rb', 'src/app.test.ts', 'tests/helper.py'):
             self.assertTrue(lean.is_test(path), path)
@@ -133,43 +132,27 @@ class TestTokens(unittest.TestCase):
 
 
 class TestGit(Base):
-    def test_find(self):
-        out = run(self.root, 'find', 'parse date time timestamp')
-        lines = out.splitlines()
-        self.assertEqual(lines[0], '# parse date time timestamp')
-        self.assertTrue(any('src/utils/date.py:2 parse_date(text, fmt="iso")' in l for l in lines), out)
-        self.assertTrue(any('src/api/handlers.ts:' in l and 'parseDateParam' in l for l in lines), out)
-
-    def test_find_multi_group_and_no_match(self):
-        out = run(self.root, 'find', 'order total sum', 'zzzz qqqq')
-        self.assertIn('totalOrders', out)
-        self.assertIn('# zzzz qqqq\n(no match)', out)
-
     def test_incremental_and_delete(self):
-        run(self.root, 'index')
+        self.assertIn('src/utils/date.py:2 parse_date', self.symbols())
         self.assertIn('index: 0 files updated', run(self.root, 'index'))
         os.remove(os.path.join(self.root, 'src/utils/date.py'))
-        run(self.root, 'index')
-        self.assertNotIn('parse_date', run(self.root, 'find', 'parse date'))
+        self.assertNotIn('src/utils/date.py:2 parse_date', self.symbols())
 
     def test_index_of_another_version_is_rebuilt(self):
         run(self.root, 'index')
         with contextlib.closing(sqlite3.connect(os.path.join(self.root, '.lean-code', 'index.db'))) as db:
             db.executescript("DROP TABLE bodies; CREATE TABLE bodies (x INT); UPDATE meta SET value='0' WHERE key='schema';")
-        self.assertIn('parse_date', run(self.root, 'find', 'parse date'))
+        self.assertIn('src/utils/date.py:2 parse_date', self.symbols())
 
     def test_branch_switch_and_rename(self):
         run(self.root, 'index')
         git(self.root, 'checkout', '-qb', 'feature')
         git(self.root, 'mv', 'src/utils/date.py', 'src/utils/dates.py')
         git(self.root, 'commit', '-qm', 'rename')
-        out = run(self.root, 'find', 'parse date')
-        self.assertIn('src/utils/dates.py:2', out)
-        self.assertNotIn('src/utils/date.py:', out)
+        old, new = 'src/utils/date.py:2 parse_date', 'src/utils/dates.py:2 parse_date'
+        self.assertEqual({old, new} & self.symbols(), {new})
         git(self.root, 'checkout', '-q', '-')
-        out = run(self.root, 'find', 'parse date')
-        self.assertIn('src/utils/date.py:2', out)
-        self.assertNotIn('dates.py', out)
+        self.assertEqual({old, new} & self.symbols(), {old})
 
     def test_reverted_dirty_file_is_reindexed(self):
         run(self.root, 'index')
@@ -177,9 +160,9 @@ class TestGit(Base):
         with open(p, encoding='utf-8') as f:
             orig = f.read()
         write(self.root, 'src/api/orders.ts', orig.replace('totalOrders', 'grandTotal'))
-        self.assertIn('grandTotal', run(self.root, 'find', 'grand total'))
+        self.assertIn('src/api/orders.ts:2 grandTotal', self.symbols())
         git(self.root, 'checkout', '--', 'src/api/orders.ts')
-        self.assertNotIn('grandTotal', run(self.root, 'find', 'grand total'))
+        self.assertNotIn('src/api/orders.ts:2 grandTotal', self.symbols())
 
     def test_check_clean_is_silent(self):
         write(self.root, 'src/api/orders.ts', ORDERS_TS + '\nexport const VERSION = 2;\n')
@@ -195,13 +178,11 @@ class TestGit(Base):
         write(self.root, 'src/gen.py', '# Auto-generated, do not edit' + DATE_PY)
         self.assertNotIn('SAME', run(self.root, 'check'))
 
-    def test_find_tsx_and_arrow_functions(self):
+    def test_tsx_and_arrow_functions(self):
         write(self.root, 'src/ui/spinner.tsx', 'export function other() { return 1; }\n'
               'export const Spinner = ({\n  size,\n}: Props) => {\n  return <i>{size}</i>;\n};\n')
         write(self.root, 'src/ui/card.ts', 'function helper() {}\nexport const Card = () => {\n  return 1;\n};\n')
-        out = run(self.root, 'find', 'spinner', 'card')
-        self.assertIn('src/ui/spinner.tsx:2 Spinner', out)
-        self.assertIn('src/ui/card.ts:2 Card', out)
+        self.assertLessEqual({'src/ui/spinner.tsx:2 Spinner', 'src/ui/card.ts:2 Card'}, self.symbols())
 
     def test_check_dup_exact_and_only_changed_lines(self):
         body = ORDERS_TS.replace('totalOrders', 'totalInvoices').replace('  return', '  log(sum);\n  return')
@@ -278,18 +259,11 @@ class TestGit(Base):
         self.assertEqual(text.count('lean:rules-start'), 1)
         self.assertIn('## Lean code\n- Before writing a helper', text)
 
-    def test_rules_name_a_path_the_agent_can_run(self):
+    def test_rules_come_once(self):
         out = json.loads(self.hook_output(hook_event_name='SessionStart', source='startup'))
-        out = out['hookSpecificOutput']['additionalContext']
-        self.assertIn('/scripts/lean.py" find', out)
-        self.assertNotIn('<skill_dir>', out)
+        self.assertIn('## Lean code\n- Before writing a helper', out['hookSpecificOutput']['additionalContext'])
         run(self.root, 'install', '--target', 'CLAUDE.md')
-        with open(os.path.join(self.root, 'CLAUDE.md'), encoding='utf-8') as f:
-            self.assertNotIn('lean.py', f.read())   # the skill is not in the project
         self.assertEqual(self.hook_output(hook_event_name='SessionStart', source='startup'), '')   # already in CLAUDE.md
-        run(self.root, 'install', '--target', 'CLAUDE.md', '--link', 'claude', '--copy')
-        with open(os.path.join(self.root, 'CLAUDE.md'), encoding='utf-8') as f:
-            self.assertIn('".claude/skills/lean-code/scripts/lean.py" find', f.read())
 
     def test_install_link_copy(self):
         out = run(self.root, 'install', '--link', 'claude', '--copy')
@@ -303,14 +277,14 @@ class TestGit(Base):
         self.assertIn('copied', run(self.root, 'install', '--link', 'claude', '--copy'))
         with open(skill, encoding='utf-8') as f:
             self.assertIn('name: lean-code', f.read())
-        self.assertIn('(no match)', run(self.root, 'find', 'winnow'))
+        self.assertFalse([x for x in self.symbols() if 'lean-code' in x])
         self.assertEqual(run(self.root, 'check'), '')
 
     def test_root_may_be_a_subdirectory(self):
         run(self.root, 'index')
         write(self.root, 'src/api/money.py', 'def format_money(x):\n    return x\n')
         sub = os.path.join(self.root, 'src')
-        self.assertIn('src/api/money.py:1', run(sub, 'find', 'format money'))
+        self.assertIn('src/api/money.py:1 format_money', self.symbols(sub))
         write(self.root, 'src/ui/table.ts', COPY_TS)
         self.assertIn('SAME', run(sub, 'check'))
         self.assertIn('SAME', run(self.root, 'check', 'src/ui/table.ts'))  # relative to the root, not the cwd
@@ -411,7 +385,7 @@ class TestGit(Base):
         self.assertIn('UNUSED   load (index.html:14)', agent)
         self.assertNotIn('save', agent)   # the markup uses it
         self.assertIn('| 1 copy | 1 unused function', self.hook(stop_hook_active=True)[1])
-        self.assertIn('~ index.html:3 sumOrders(items', run(self.root, 'find', 'sum orders'))
+        self.assertIn('index.html:3 sumOrders', self.symbols())
 
     def test_hook_runs_the_tests_of_the_user(self):
         write(self.root, 'check.py', 'import sys\nprint("ok 1")\nif "bug" in open("src/a.py").read():\n'
@@ -455,14 +429,14 @@ class TestGit(Base):
                     p = subprocess.run(call, input=stdin.encode(), capture_output=True, env=env, cwd=project)
                     self.assertEqual((p.returncode, p.stderr), (0, b''))
                     out = json.loads(p.stdout)
-                    self.assertIn('ğ ş/lean-code/scripts/lean.py' if event == 'SessionStart' else 'lean-code: 1 file, +2 -0',
+                    self.assertIn('## Lean code' if event == 'SessionStart' else 'lean-code: 1 file, +2 -0',
                                   out.get('systemMessage') or out['hookSpecificOutput']['additionalContext'])
         shutil.copy(os.path.join(HERE, '..', 'hooks.json'), plugin)
         with open(os.path.join(plugin, 'hooks.json'), encoding='utf-8') as f:
             hook, = json.load(f)['lean-code']['SessionStart']
         stdin = json.dumps({'cwd': project, 'hookEventName': 'SessionStart', 'conversationId': 'a'})
         p = subprocess.run(hook['command'], input=stdin.encode(), capture_output=True, shell=True, cwd=plugin)
-        self.assertIn('ğ ş/lean-code/scripts/lean.py', json.loads(p.stdout)['injectSteps'][0]['systemMessage']['systemMessage'])
+        self.assertIn('## Lean code', json.loads(p.stdout)['injectSteps'][0]['systemMessage']['systemMessage'])
 
     def test_hook_in_antigravity(self):
         def stop(session='a', reason='NO_TOOL_CALL', again=False):
@@ -587,10 +561,10 @@ class TestGit(Base):
         run(self.root, 'index')
         lean.drop_index(self.root)
         write(self.root, '.lean-code/index.db', 'no database' * 99)
-        self.assertIn('parse_date', run(self.root, 'find', 'parse date'))
+        self.assertIn('src/utils/date.py:2 parse_date', self.symbols())
         with mock.patch.object(lean, 'index', side_effect=sqlite3.DatabaseError('malformed')):
             with contextlib.redirect_stdout(io.StringIO()):
-                self.assertIn('Run the command again', lean.main(['--root', self.root, 'find', 'parse date']))
+                self.assertIn('Run the command again', lean.main(['--root', self.root, 'index']))
         self.assertFalse(os.path.exists(os.path.join(self.root, '.lean-code', 'index.db')))
 
     def test_hook_tells_the_test_result_even_if_the_index_fails(self):
@@ -678,12 +652,13 @@ class TestGit(Base):
         self.assertIn('note: src is not a file', run(self.root, 'check', 'src'))
         self.assertFalse(os.path.exists(os.path.join(self.root, '.lean-code')))   # nothing left to check: no index
 
-    def test_no_command_shows_an_example(self):
-        self.assertIn('example: lean.py find', run(self.root))
+    def test_no_command_shows_the_help(self):
+        self.assertIn('usage: lean.py', run(self.root))
 
     def test_project_files_cannot_change_the_tools(self):
         write(self.root, '.ctags.d/x.ctags', '--languages=-Python\n')
-        self.assertNotIn('~', run(self.root, 'find', 'parse date') if ex.ctags_path() else '')
+        if ex.ctags_path():
+            self.assertIn((2, 'function', 'parse_date'), ex._ctags_symbols(self.root, ['src/utils/date.py'])['src/utils/date.py'])
 
     def test_plugin_version_matches(self):
         for folder in ('.claude-plugin', '.antigravity-plugin'):
@@ -691,24 +666,24 @@ class TestGit(Base):
                 self.assertEqual(json.load(f)['version'], lean.VERSION)
 
     def test_cli_subprocess_with_spaces(self):
-        r = subprocess.run([sys.executable, LEAN, 'find', 'parse date'], cwd=self.root, capture_output=True,
-                           text=True, encoding='utf-8')
+        write(self.root, 'src/new.ts', COPY_TS)
+        r = subprocess.run([sys.executable, LEAN, 'check'], cwd=self.root, capture_output=True, text=True, encoding='utf-8')
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn('parse_date', r.stdout)
+        self.assertIn('SAME     sumOrders', r.stdout)
 
 
 class TestNoGit(Base):
     use_git = False
 
-    def test_find_and_check_without_git(self):
-        self.assertIn('parse_date', run(self.root, 'find', 'parse date'))
+    def test_check_without_git(self):
+        run(self.root, 'index')
         write(self.root, 'src/ui/table.ts', COPY_TS)
         self.assertIn('SAME', run(self.root, 'check', os.path.join(self.root, 'src/ui/table.ts')))
         self.assertIn('Run `git init`', run(self.root, 'check'))
 
     def test_a_huge_folder_without_git_is_not_searched(self):
         with mock.patch.object(lean, 'MAX_FILES', 2), self.assertRaises(SystemExit) as stop:
-            run(self.root, 'find', 'parse date')
+            run(self.root, 'index')
         self.assertIn('not a git repository and has more than 2 files', str(stop.exception))
         self.assertFalse(os.path.exists(os.path.join(self.root, '.lean-code')))
 

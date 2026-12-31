@@ -7,7 +7,6 @@ description: Use when adding a function, class, component or feature to a codeba
 
 <!-- lean:rules-start  (lean.py install copies the lines below into AGENTS.md / CLAUDE.md) -->
 - Before writing a helper, component or class, search the project for one that already does the job, and reuse it.
-  To search, run once for all needs: `python "<skill_dir>/scripts/lean.py" find "<3-5 name words>" ["<next need>"]`. It lists matching symbols with path and line.
 - Write the smallest change that fully works: no unused options or params, no single-use abstractions, no checks on internal callers, comments only for a non-obvious why.
 - Name a function verb + object in the project's own words (`parse_date`, not `process`), and give the same job the same name.
 - The program still tells its user when a list is empty, input is wrong or a file is damaged, and never loses data.

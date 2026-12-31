@@ -17,8 +17,7 @@ The second gap is the end of a session. In our own runs 28 of 105 sessions stopp
 
 | Part | When | Cost |
 |---|---|---|
-| **Rules**, five short items | at the start of a session | about 250 tokens |
-| **`find`**, a search in the names of the project | when the agent asks | one call, at most 8 lines per need |
+| **Rules**, five short items | at the start of a session | about 230 tokens |
 | **Guard**, a hook | when the agent wants to finish | 0 tokens if the change is clean |
 
 The rules prevent, the guard proves. A rule can be forgotten, so everything a program can check belongs in the guard. Only
@@ -45,6 +44,8 @@ what a program cannot judge, such as a good name, stays a rule.
   along. The agent proposes the command once per project, and the permission prompt of the tool is the approval. What is
   approved is the command, not the code that it starts.
 - **Python runs isolated** (`-I`), so a file such as `json.py` in the project is not loaded in place of Python's own module.
+- **You wait for the guard.** Claude Code could run it in the background and wake the agent up. But then your line is not
+  shown, your next request changes the files while the tests run, and a session without a user ends before the result is there.
 - **Tests that take more than 120 seconds** are stopped and stay off until the command changes. Nobody waits twice.
 - **The user sees one line** about every checked change. It does not go to the model.
 
@@ -57,7 +58,8 @@ what a program cannot judge, such as a good name, stays a rule.
 | Find slow work inside loops | 73% false alarms: the text does not say how large the data is |
 | A rule about loops | both tasks that need it were solved well without it |
 | Reference files that the agent can open | read once in 15 tasks |
-| `find` and `check` as fixed steps | extra calls without a use in most tasks |
+| `find`, a search in the names of the project | agents called it in about a third of the sessions, and reused as much and wrote as little without it |
+| `check` as a fixed step | extra calls without a use in most tasks |
 | Hint by name while the agent writes | named the right helper in 2 of 22 missed cases |
 | Search with the words of the request, before the agent starts | the right helper for 2 to 7 of 60 needs |
 | Forgotten twin of a changed function | 24 reports, 4 of them right |

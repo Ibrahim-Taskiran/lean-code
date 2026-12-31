@@ -4,7 +4,6 @@ import os
 import re
 import shutil
 import subprocess
-import unicodedata
 from collections import Counter, deque
 
 # ---------------------------------------------------------------- languages
@@ -56,23 +55,6 @@ def _script(text, fam):
             out += ('\n' * text.count('\n', last, m.start(1)) or ' ') + m.group(1)
             last = m.end(1)
     return out, 'js'
-
-
-# ---------------------------------------------------------------- name tokens
-
-_SPLIT = re.compile(r'[A-Z]+(?=[A-Z][a-z]|\d|\b)|[A-Z]?[a-z]+|[A-Z]+|\d+')
-STOP = set('the and for with this that from into its are was were has have not but you your can will '
-           'returns return given value values use used using src lib app pkg internal index main mod '
-           'init cmd source sources scripts include'.split())
-
-
-def ident_tokens(s):
-    """parseDateString -> [parse, date, string]; HTTPServer -> [http, server]; user_id -> [user, id]."""
-    out = []
-    s = re.sub('[\u0300-\u036f]', '', unicodedata.normalize('NFKD', s.replace('ı', 'i')))  # günlük -> gunluk
-    for part in re.split(r'[^A-Za-z0-9]+', s):
-        out += [t.lower() for t in _SPLIT.findall(part)]
-    return [t for t in out if len(t) > 1]
 
 
 # ---------------------------------------------------------------- symbols: regex fallback
@@ -204,47 +186,16 @@ def _ctags_symbols(root, paths):
 
 # ---------------------------------------------------------------- symbols: public
 
-_DOC_ABOVE = re.compile(r'^\s*(?://+|#+|--+|\*+|/\*+)\s*(.*?)\s*(?:\*/)?$')
-_DOC_BELOW = re.compile(r'^\s*[rRbBuU]?("""|\'\'\')\s*(.*?)\s*(?:\1)?$')
-_SKIP_ABOVE = re.compile(r'^\s*(@|\[|$)')
-
-
-def _doc(lines, i):
-    """First line of the comment above (or Python docstring below) line index i."""
-    j = i - 1
-    while j >= 0 and _SKIP_ABOVE.match(lines[j]) and lines[j].strip():
-        j -= 1
-    if j >= 0:
-        m = _DOC_ABOVE.match(lines[j])
-        if m and m.group(1):
-            # walk up to the first line of the comment block
-            while j > 0 and _DOC_ABOVE.match(lines[j - 1]) and _DOC_ABOVE.match(lines[j - 1]).group(1):
-                j -= 1
-            return _DOC_ABOVE.match(lines[j]).group(1)[:80]
-    for j in range(i + 1, min(i + 3, len(lines))):
-        m = _DOC_BELOW.match(lines[j])
-        if m:
-            return m.group(2)[:80]
-    return ''
-
-
-def _signature(line, name):
-    m = re.search(r'(?<![\w$])' + re.escape(name.split('.')[-1].split(':')[-1]) + r'(?![\w$])', line)
-    sig = line[m.start():] if m else name
-    sig = re.sub(r'\s*(?:\{|:|=>\s*\{?)\s*$', '', sig.strip())
-    return sig[:100]
-
-
 def symbols(root, texts):
-    """texts: {relpath: text}. Returns {relpath: [(line, kind, name, signature, source, doc)]}.
+    """texts: {relpath: text}. Returns {relpath: [(line, kind, name)]}.
     ctags first (one process); per-file regex fallback when ctags fails or finds nothing."""
     found = _ctags_symbols(root, sorted(p for p in texts if family(p) != 'html')) or {}
     out = {}
     for path, text in texts.items():
         text, fam = _script(text, family(path))
-        raw, src = found.get(path), 'ctags'
+        raw = found.get(path)
         if not raw:
-            raw, src = _regex_symbols(text, fam), 'regex'
+            raw = _regex_symbols(text, fam)
         elif fam == 'js':   # ctags calls `const f = () => ...` a constant, like any other value
             raw = raw + [s for s in _regex_symbols(text, fam) if s[1] == 'const']
         lines = text.splitlines()
@@ -255,7 +206,7 @@ def symbols(root, texts):
             if fam == 'c' and ('.' in name or lines[line - 1].lstrip().startswith('.')):
                 continue   # ctags reports calls in C# top-level statements as methods: `builder.Services.AddX(...)`
             seen.add((line, name))
-            syms.append((line, kind, name, _signature(lines[line - 1], name), src, _doc(lines, line - 1)))
+            syms.append((line, kind, name))
         out[path] = syms
     return out
 
@@ -518,7 +469,7 @@ def bodies(text, fam, syms, minlen):
         first.setdefault(tok, i)
     classes = {s[2] for s in syms if s[1] in _CLASSES}
     out = []
-    for line, kind, name, *_ in syms:
+    for line, kind, name in syms:
         i = first.get((re.split(r'[.:]', name)[-1], line))
         if i is None or kind in _CLASSES or name in classes or name in ('constructor', '__init__'):
             continue
