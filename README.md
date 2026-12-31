@@ -178,8 +178,8 @@ Nothing is sent anywhere, and there is no telemetry.
 
 ## Limits
 
-- You wait for your tests after every change to the code. Tests that take more than 120 seconds are stopped and stay off until
-  you set another command. With vitest and jest the agent then proposes one that runs
+- You wait for your tests after every change to the code. Tests that take more than 120 seconds are stopped. If that
+  happens twice in a row, they stay off until you set another command. With vitest and jest the agent then proposes one that runs
   [only the tests of the changed files](docs/details.md#only-the-tests-of-the-changed-files). Tests that need a running editor
   or device, such as Unity tests, are not suited.
 - Tests that fail at random can send the agent after an error that it did not make.
