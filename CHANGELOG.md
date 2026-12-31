@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `{files}` in the test command stands for the changed files, so that vitest and jest run only the tests that belong to them.
+  If all tests take more than 120 seconds, the agent proposes such a command once, and the user approves or declines it.
+- Subagents get the rules in Claude Code and Codex. Until now only the main agent had them. In nine tasks with Haiku the code of
+  subagents was 37% shorter (`bench/results/ab.md`, round 6). In Codex, trust the new hook in
+  `/hooks`.
+
 ## [1.0.0] - 2026-12-31
 
 ### Added

@@ -5,7 +5,24 @@ and hyperfine (Rust). Hidden tests, which the agent never sees, decide whether a
 tasks: `bench/tasks`, raw data: `ab-round*.jsonl`. Changes are geometric means of the ratios per task to the sessions without
 a skill, with a bootstrap 95% interval.
 
-**Round 5 measures version 1.0.0, the one that is released.** Rounds 1 to 4 show how it got there.
+**Round 5 measures version 1.0.0, the one that is released.** Rounds 1 to 4 show how it got there, round 6 one change after it.
+
+## Round 6: rules for subagents (after 1.0.0, 18 sessions)
+
+In Claude Code a subagent does not see what the plugin gives the main agent at the start: asked for the section "Lean code" in
+its context, it said no with 1.0.0 and quoted the first rule with the new version. The nine larger tasks of the 18, one session
+per task and version with Haiku 5.5. The request told the main agent to give the whole task to one `general-purpose` subagent,
+and the main agent edited nothing itself. Raw data: `ab-round6-subagents.jsonl`.
+
+| | 1.0.0 | with rules for subagents |
+|---|---|---|
+| Solved (hidden test), and the project's tests pass | 9 of 9 | 9 of 9 |
+| **Added lines of code, change** | | **-37% [-51, -22]** |
+| Sessions that added lines of tests in files of their own | 3 of 9 | 7 of 9 |
+| Cost, change | | -4% [-20, +18] |
+
+The rules were adjusted on these tasks in rounds 1 to 3, so expect less in your project. With one session per task a single
+number says little, and no saving of cost is proven.
 
 ## Round 5: version 1.0.0
 

@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import sqlite3
@@ -42,6 +43,9 @@ HOOK_ADVICE = {
     'UNUSED': 'Your change removed the last use of this. Delete it, unless code outside this repository calls it:',
     'SETUP': 'I can run the tests after each change, but no command is set. Run this once, with the command that runs all '
              'tests of this project. The user approves or declines it. If it does not work, show it to the user and finish:',
+    'SLOW': 'The tests take too long, so I leave them off. This command runs only those that belong to the changed files. '
+            'Run it once, with the options that the tests of this project need. The user approves or declines it. If it does '
+            'not work, show it to the user and finish:',
 }
 EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'   # git compares with it before the first commit
 HOOK_LINES = 12                # per kind of finding
@@ -512,6 +516,9 @@ _FINE = re.compile(r'^(?:[✓√✔]|ok\b|PASS\b|--- PASS|(?:Compiling|Checking|
 _PLACE = re.compile(r'[\w.\\/\[\]-]+\.\w{1,6}(?:"?, line |:line |:|\()\d+')   # file and line, as most tools print it
 _USUAL_TEST = (('Cargo.toml', 'cargo test'), ('go.mod', 'go test ./...'), ('.sln', 'dotnet test'), ('.csproj', 'dotnet test'),
                ('pyproject.toml', 'python -m pytest -q'), ('pom.xml', 'mvn -q test'))
+_RELATED_TESTS = (('"vitest"', 'npx vitest related --run {files}'), ('"jest"', 'npx jest --findRelatedTests --passWithNoTests {files}'))
+_SHELL = re.compile(r'[\x00-\x1f"\'`%&|;<>!^*?]|\$\(')   # a file name with one of these could run as a command
+_NO_RULES = {'Explore', 'Plan', 'claude-code-guide', 'fork'}   # subagents that write no code or know the conversation
 
 
 def _memory(root, session, start):
@@ -620,18 +627,40 @@ def _usual_test(root, changed):
     return next((command for end, command in _USUAL_TEST if any(f.endswith(end) for f in files)), '<test command>')
 
 
-def _test(root, command, memory):
-    """(words for the user, failure lines)"""
+def _related_test(root):
+    """A command for the tests that belong to the changed files, None if the test runner cannot find them."""
+    try:
+        text = read_text(os.path.join(root, 'package.json'))[1] or ''
+    except OSError:
+        return None
+    return next((command for name, command in _RELATED_TESTS if name in text), None)
+
+
+def _test(root, command, changed, memory):
+    """(words for the user, failure lines or None if the tests take too long)"""
+    tests = 'tests'
+    if '{files}' in command:
+        tests, paths = 'related tests', [p for p in changed if os.path.isfile(os.path.join(root, p))]
+        if not paths:
+            return 'no related tests', []
+        # absolute, because the command can change the folder
+        names = [os.path.join(root, p).replace('\\', '/') for p in paths]
+        names = ' '.join(f'"{x}"' if os.name == 'nt' else shlex.quote(x) for x in names)
+        command = re.sub(r'(["\']?)\{files\}\1', lambda _: names, command)
+        if any(map(_SHELL.search, paths)) or len(command) > 8000:   # cmd.exe takes 8191 characters
+            return 'tests not run, too many files or a special character in a file name', []
     if memory.get('slow') == command:
-        return f'tests off, they take over {TEST_SECONDS} s', []
+        return f'{tests} off, they take over {TEST_SECONDS} s', None
     t0 = time.time()
     code, out = _run(root, command)
     if code is None:
-        memory['slow'] = command   # do not make the user wait again; another command starts a new try
-        return f'tests stopped after {TEST_SECONDS} s and now off', []
+        memory['slow'] = command   # do not make the user wait again; another command or other files start a new try
+        return f'{tests} stopped after {TEST_SECONDS} s and now off', None
     if code:
         return 'TESTS FAIL', _failures(out) or [f'exit code {code}']
-    return f'tests passed ({time.time() - t0:.0f} s)', []
+    if tests != 'tests' and re.search(r'^\s*No tests? (?:files )?found', out, re.M):
+        return 'no related tests', []
+    return f'{tests} passed ({time.time() - t0:.0f} s)', []
 
 
 def _count(found, one, many):
@@ -642,7 +671,7 @@ def _inspect(root, changed, base, config, memory):
     """({kind: lines}, one line for the user)"""
     command, usual, failed = config.get('lean-code.test'), None, []
     if command:   # before the rest, so that no trouble with the index hides the result
-        ran, failed = _test(root, command, memory)
+        ran, failed = _test(root, command, changed, memory)
     else:
         usual = _usual_test(root, changed)
         ran = 'no test command' if usual else 'no tests'
@@ -655,7 +684,9 @@ def _inspect(root, changed, base, config, memory):
     plus, minus = (sum(int(x[i]) for x in size if x[i] != '-') for i in (0, 1))
     line = f'lean-code: {_count(code, "file", "files")}, +{plus} -{minus} | {ran}'
     ask = usual and 'lean-code.asked' not in config
-    found = {'TEST': failed, 'COPY': [], 'UNUSED': [], 'SETUP': [f'git config lean-code.test "{usual}"'] if ask else []}
+    related = _related_test(root) if failed is None and '{files}' not in command else None
+    found = {'TEST': failed or [], 'COPY': [], 'UNUSED': [], 'SETUP': [f'git config lean-code.test "{usual}"'] if ask else [],
+             'SLOW': [f'git config lean-code.test "{related}"'] if related else []}
     try:
         db = open_db(root)
         # shortcut: no first index of a very large repository inside a hook; `lean.py index` once enables it
@@ -682,12 +713,12 @@ def _key(root, kind, line):
     return f'{kind} {line}'
 
 
-def _session_rules(root, source):
+def _session_rules(root, event, source=None):
     """Output with the rules, unless a rules file of the project or the resumed conversation already has them."""
     files = [os.path.join(root, t) for t in ('AGENTS.md', 'CLAUDE.md')]
     if source in ('resume', 'fork') or any(os.path.isfile(f) and 'lean:rules-start' in (read_text(f)[1] or '') for f in files):
         return None
-    return {'hookSpecificOutput': {'hookEventName': 'SessionStart', 'additionalContext': _rules()}}
+    return {'hookSpecificOutput': {'hookEventName': event, 'additionalContext': _rules()}}
 
 
 def _check_turn(root, changed, base, memory, again):
@@ -721,7 +752,8 @@ def _check_turn(root, changed, base, memory, again):
 def _comes_back(root, event, memory):
     """True if the agent only waits for its own test run or a subagent: it wakes up later, and two test runs at the same time
     disturb each other. Antigravity does not say what still runs. A command that never ends holds up only every second check."""
-    tasks, test = event.get('background_tasks') or (), (git(root, 'config', '--local', 'lean-code.test') or '').strip()
+    tasks = event.get('background_tasks') or ()
+    test = (git(root, 'config', '--local', 'lean-code.test') or '').split('{files}')[0].strip()
     busy = event.get('fullyIdle') is False or any(test and test in t.get('command', '') for t in tasks)
     memory['waited'] = busy and not memory.get('waited')
     return memory['waited'] or any(t.get('type') == 'subagent' for t in tasks)
@@ -753,7 +785,8 @@ def _for_antigravity(out):
 
 
 def cmd_hook(a):
-    """Hook of Claude Code, Codex and Antigravity. SessionStart prints the rules, Stop checks what changed since the last check."""
+    """Hook of Claude Code, Codex and Antigravity. SessionStart and SubagentStart print the rules, Stop checks what changed since
+    the last check."""
     event = json.load(sys.stdin.buffer)   # always UTF-8, unlike sys.stdin on Windows
     antigravity, check = 'hookEventName' in event, True
     if antigravity:
@@ -762,10 +795,13 @@ def cmd_hook(a):
             and event.get('terminationReason', 'NO_TOOL_CALL') == 'NO_TOOL_CALL'
         event.update(hook_event_name=event['hookEventName'], session_id=event['conversationId'],
                      stop_hook_active=event.get('continuationActive'))
-    root, start = find_root(a.root or event.get('cwd') or os.getcwd()), event.get('hook_event_name') == 'SessionStart'
-    out = _session_rules(root, event.get('source')) if start else None
+    root, name = find_root(a.root or event.get('cwd') or os.getcwd()), event.get('hook_event_name')
+    if name == 'SubagentStart':   # its work is checked at the end of the turn, together with the rest
+        out, check = None if event.get('agent_type') in _NO_RULES else _session_rules(root, name), False
+    else:
+        out = _session_rules(root, name, event.get('source')) if name == 'SessionStart' else None
     try:
-        out = check and _guard(root, event, start) or out
+        out = check and _guard(root, event, name == 'SessionStart') or out
     except Exception as e:   # trouble in the guard must not get in the way of the work, but the user has to know
         out = out or {'systemMessage': f'lean-code: this change was not checked. {type(e).__name__}: {e}'}
     if antigravity:
@@ -865,7 +901,8 @@ def main(argv=None):
     sub.add_parser('index', help='update the symbol index incrementally')
     p = sub.add_parser('check', help='report copied code and functions without a use in changed files')
     p.add_argument('files', nargs='*', help='default: files changed in git')
-    sub.add_parser('hook', help='for SessionStart (prints the rules) and Stop (checks the change); reads the event on stdin')
+    sub.add_parser('hook', help='for SessionStart and SubagentStart (prints the rules) and Stop (checks the change); '
+                                'reads the event on stdin')
     a = ap.parse_args(argv)
     if not a.cmd:
         ap.print_help()

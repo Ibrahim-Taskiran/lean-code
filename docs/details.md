@@ -35,6 +35,26 @@ UNUSED   formatTotal (src/utils/money.ts:14), only tests use it
   the agent comes back. It sends the agent back three times per turn at most. In a project with 1300 code files it takes 0.2 s
   without changes, 0.5 s for one file, 2 s for ten and 10 s the first time, plus the time of your tests.
 
+## Only the tests of the changed files
+
+If all tests take too long, put `{files}` into the command. The guard replaces it with the files that changed since its last
+check:
+
+```sh
+git config lean-code.test "npx vitest related --run {files}"
+git config lean-code.test "npx jest --findRelatedTests --passWithNoTests {files}"
+```
+
+Both runners follow the imports to find the tests that reach a changed file. In three old sessions with a React project that
+way found the same broken tests as the whole suite, in 5 to 9 seconds instead of 12 to 24. Your line then says `related tests
+passed` or `no related tests`, because it is a weaker proof: a test that reaches the code without an import, for example
+through a server or a command, is not found, and neither is one that breaks because a file was deleted. So keep the whole
+suite if it is fast enough.
+
+The paths are absolute, and the command starts in the top folder of the project. Do not put it into quotes of another shell,
+such as `sh -c '...'`. If a file name has a character that a shell could take for a command, such as `&`, or if more files
+changed than fit into one command, the guard does not run it and says so.
+
 ## What it stores
 
 | Where | What |
@@ -49,13 +69,16 @@ UNUSED   formatTotal (src/utils/money.ts:14), only tests use it
 
 | | Claude Code | Codex | Antigravity |
 |---|---|---|---|
-| Rules and guard | yes | after you trust the hooks in `/hooks` | yes |
+| Rules and guard, rules for subagents | yes | after you trust the hooks in `/hooks` | yes |
 | Line for the user | yes | yes, but not with `codex exec` | no, it has no place for one |
 | Setting the test command | the agent asks, you approve | the agent asks, you approve | the agent shows it, you run it in a terminal |
 | Tested with | 2.1.358 | 0.174.0 | command line version 1.6.6; the desktop app is not tested |
 
 - **Codex on Windows**: the guard needs the `py` launcher. The sandbox could not start a Python that is installed under the
   user profile, so the agent could not run `lean.py check` itself there. The guard runs outside the sandbox.
+- **Subagents** in Claude Code and Codex get the rules when they start, except those that only read (`Explore`, `Plan`). The
+  guard checks their work at the end of the turn of the main agent. In Codex this follows its documentation and is not tested
+  in a session yet.
 - **Antigravity**: a subagent gets the rules, and the guard checks its work together with the turn of the main agent.
 
 ## Without the plugin

@@ -119,7 +119,7 @@ To remove it: `claude plugin uninstall lean-code@lean-code`.
    codex plugin add lean-code@lean-code
    ```
 
-2. Open Codex, type `/hooks` and trust the two hooks, also after an update. Without that Codex does not run them.
+2. Open Codex, type `/hooks` and trust the three hooks, also after an update. Without that Codex does not run them.
 
 To remove it: `codex plugin remove lean-code@lean-code`.
 
@@ -165,16 +165,17 @@ git command without asking, you will not see the question.
 
 ## What runs on your computer
 
-Two Python files in [`lean-code/scripts`](lean-code/scripts) without other packages. They start at the beginning of a session
-and when the agent stops, and call git, ctags if you have it, and the test command that you have approved. They keep an index
-in `.lean-code/` in your project and notes in `.git/lean-code/`; you can delete both at any time. Nothing is sent anywhere, and
-there is no telemetry.
+Two Python files in [`lean-code/scripts`](lean-code/scripts) without other packages. They start at the beginning of a session,
+when a subagent starts and when the agent stops, and call git, ctags if you have it, and the test command that you have
+approved. They keep an index in `.lean-code/` in your project and notes in `.git/lean-code/`; you can delete both at any time.
+Nothing is sent anywhere, and there is no telemetry.
 
 ## Limits
 
 - You wait for your tests after every change to the code. Tests that take more than 120 seconds are stopped and stay off until
-  you set another command, for example one that runs only the fast tests. Tests that need a running editor or device, such as
-  Unity tests, are not suited.
+  you set another command. With vitest and jest the agent then proposes one that runs
+  [only the tests of the changed files](docs/details.md#only-the-tests-of-the-changed-files). Tests that need a running editor
+  or device, such as Unity tests, are not suited.
 - Tests that fail at random can send the agent after an error that it did not make.
 - The guard starts when code has changed. A change to JSON, YAML or CSS files alone does not start the tests.
 - If more than 60 files changed, the guard only runs the tests, also in repositories with more than 5000 files. There,
