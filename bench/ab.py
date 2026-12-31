@@ -231,16 +231,18 @@ def parse_stream(text):
                 calls[c.get('id')] = cmd
         elif e.get('type') == 'user' and isinstance(e['message']['content'], list):
             failed |= {c.get('tool_use_id') for c in e['message']['content'] if c.get('is_error')}
-        elif e.get('type') == 'result':
+        elif e.get('type') == 'result':   # a second one follows if a command in the background ends after the first
             usage = list((e.get('modelUsage') or {}).values())
             for key, camel, snake in (('input', 'inputTokens', 'input_tokens'),
                                       ('output', 'outputTokens', 'output_tokens'),
                                       ('cache_read', 'cacheReadInputTokens', 'cache_read_input_tokens'),
                                       ('cache_creation', 'cacheCreationInputTokens', 'cache_creation_input_tokens')):
                 m[key] = sum(u.get(camel, 0) for u in usage) if usage else e.get('usage', {}).get(snake, 0)
-            m.update(cost=e.get('total_cost_usd'), turns=e.get('num_turns'), seconds=e.get('duration_ms', 0) / 1000,
-                     result=e.get('subtype'), denials=[d.get('tool_input', {}).get('command') or d.get('tool_name')
-                                                       for d in e.get('permission_denials') or []])
+            m['turns'] = m.get('turns', 0) + e.get('num_turns', 0)
+            m['seconds'] = m.get('seconds', 0) + e.get('duration_ms', 0) / 1000
+            m.setdefault('denials', []).extend(d.get('tool_input', {}).get('command') or d.get('tool_name')
+                                               for d in e.get('permission_denials') or [])
+            m.update(cost=e.get('total_cost_usd'), result=e.get('subtype'))
     m['tested'] = None if tests is None else any(cmd not in m.get('denials', ()) for cmd in tests)
     for verb in ('find', 'check'):
         rx = r'lean\.py["\']?\s+(?:--root\s+\S+\s+)?%s\b' % verb
