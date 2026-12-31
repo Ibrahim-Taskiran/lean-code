@@ -33,33 +33,30 @@ nothing, so that costs 0 tokens. You get one line in any case.
 
 Measured with version 1.0.0 in more than 300 real Claude Code sessions in public projects:
 
-| | no skill | a line in `CLAUDE.md`: "run all tests" | [ponytail](https://github.com/DietrichGebert/ponytail) 5.3.3 | lean-code |
+| | no skill | one line in `CLAUDE.md`* | [ponytail](https://github.com/DietrichGebert/ponytail) | lean-code |
 |---|---|---|---|---|
-| **A small change that breaks a test in another file** | | | | |
-| all tests of the project pass at the end | 12 of 24 | **24 of 24** | 12 of 24 | **24 of 24** |
+| **A change breaks a test in another file**: all tests pass at the end | 12 of 24 | **24 of 24** | 12 of 24 | **24 of 24** |
 | the same with a stronger model, Sonnet 5.6 | 6 of 8 | **8 of 8** | 6 of 8 | **8 of 8** |
-| cost per change | $0.008 | $0.010 | $0.008 | $0.010 |
-| **A change that removes the last use of a function** | | | | |
-| the unused function is gone at the end | 0 of 8 | 0 of 8 | 0 of 8 | **8 of 8** |
-| **A new feature in an existing project** | | | | |
-| solved | 23 of 24 | 18 of 18 | 24 of 24 | 22 of 22 |
-| added lines of code | 58 | 54 | 42 | **33** |
+| **A change removes the last use of a function**: the function is gone at the end | 0 of 8 | 0 of 8 | 0 of 8 | **8 of 8** |
+| **New feature**: added lines of code | 58 | 54 | 42 | **33** |
 | the same with Sonnet 5.6, larger features | 77 | | **57** | **58** |
-| cost per feature | $0.012 | $0.013 | $0.011 | $0.012 |
-| **A new project from an empty folder** | | | | |
-| lines of code | 189 | | **161** | 170 |
-| says that a list is empty and survives a damaged file | 6 of 6 | | 1 of 6 | 6 of 6 |
+| **New project**: lines of code | 189 | | **161** | 170 |
+| New project: says that a list is empty and survives a damaged file | **6 of 6** | | 1 of 6 | **6 of 6** |
+| Cost per small change / new feature | $0.008 / $0.012 | $0.010 / $0.013 | $0.008 / $0.011 | $0.010 / $0.012 |
+
+<sub>* "Before you finish, run all tests of this project and fix what your change broke", with the test command. ponytail is version
+5.3.3. All sessions solved their task, except one without a skill.</sub>
 
 What you should know about these numbers:
 
 - **The guard is rarely wrong.** In the 87 sessions with lean-code it reported something 26 times. 23 times the agent corrected
   it, twice a test had failed at random, and once the agent kept a copy and said why.
-- The small changes were **chosen** because they break a test in another file. That is rarer in daily work: with the new
-  features it happened in 1 of 22 sessions.
+- The changes in the first three rows were **chosen** because the guard can find something there. That is rarer in daily work:
+  with the new features a test broke in 1 of 22 sessions.
 - The rules were adjusted on the tasks with new features. So in your project, expect less than the 39% shorter code that Haiku
   wrote; with Sonnet it was 21%.
-- **It costs more when there is something to correct**, about $0.002 per change, and you wait for your tests. No saving of
-  tokens is proven.
+- **It costs more when there is something to correct**, $0.002 to $0.005 per change with Haiku, and you wait for your tests. No
+  saving of tokens is proven.
 - The author wrote the tasks. Where nothing else is said, the model is Claude Haiku 5.5. In Antigravity, Gemini 4 neon ran the
   tests by itself in all 20 sessions, so the guard found less to do: one broken test. With Codex it was only tested that
   everything works.
