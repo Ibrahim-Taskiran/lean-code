@@ -5,9 +5,9 @@ and hyperfine (Rust). Hidden tests, which the agent never sees, decide whether a
 tasks: `bench/tasks`, raw data: `ab-round*.jsonl`. Changes are geometric means of the ratios per task to the sessions without
 a skill, with a bootstrap 95% interval.
 
-**Round 5 measures version 1.0.0, the one that is released.** Rounds 1 to 4 show how it got there, round 6 one change after it.
+**Round 5 measures version 1.0.0.** Rounds 1 to 4 show how it got there, round 6 the rules for subagents in 1.1.0.
 
-## Round 6: rules for subagents (after 1.0.0, 18 sessions)
+## Round 6: rules for subagents (version 1.1.0, 18 sessions)
 
 In Claude Code a subagent does not see what the plugin gives the main agent at the start: asked for the section "Lean code" in
 its context, it said no with 1.0.0 and quoted the first rule with the new version. The nine larger tasks of the 18, one session
