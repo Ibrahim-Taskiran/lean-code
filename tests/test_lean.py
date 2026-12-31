@@ -449,15 +449,26 @@ class TestGit(Base):
         self.assertIn('## Lean code', json.loads(p.stdout)['injectSteps'][0]['systemMessage']['systemMessage'])
 
     def test_hook_in_antigravity(self):
-        def stop(session='a', reason='NO_TOOL_CALL', again=False):
+        def stop(session='a', reason='NO_TOOL_CALL', again=False, idle=True):
             return json.loads(self.hook_output(hookEventName='Stop', conversationId=session, rootConversationId='a',
-                                               terminationReason=reason, continuationActive=again))
+                                               terminationReason=reason, continuationActive=again, fullyIdle=idle))
         write(self.root, 'src/ui/table.ts', COPY_TS)
         self.assertEqual((stop('subagent'), stop(reason='USER_CANCELED')), ({}, {}))
-        out = stop()
+        self.assertEqual(stop(idle=False), {})   # a command of the agent still runs and wakes it up
+        out = stop(idle=False)   # or it is a server that never ends
         self.assertEqual(out['decision'], 'continue')
         self.assertIn('SAME     sumOrders', out['reason'])
         self.assertEqual(stop(again=True), {})   # there is no line for the user
+
+    def test_hook_waits_for_the_test_run_of_the_agent(self):
+        git(self.root, 'config', 'lean-code.test', f'"{sys.executable}" check.py')
+        write(self.root, 'check.py', 'import os, sys\nsys.exit(0 if os.path.exists(".git/free") else "error: file in use")\n')
+        own, server = ({'type': 'shell', 'command': x} for x in (f'"{sys.executable}" check.py 2>&1 | tail', 'npm run dev'))
+        for task in (own, {'type': 'subagent'}):
+            self.assertEqual(self.hook(background_tasks=[task]), ('', ''))
+        self.assertIn('error: file in use', self.hook(background_tasks=[server])[0])
+        write(self.root, '.git/free', '')
+        self.assertIn('| tests passed', self.hook(stop_hook_active=True)[1])   # nothing changed, but the test had failed at random
 
     def test_hook_sends_the_agent_back_three_times_at_most(self):
         git(self.root, 'config', 'lean-code.test', f'"{sys.executable}" -c "import sys; sys.exit(\'error \' + open(\'src/a.py\').read())"')

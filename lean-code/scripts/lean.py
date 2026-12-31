@@ -697,7 +697,7 @@ def _check_turn(root, changed, base, memory, again):
     # something that came with the repository
     config = dict(x.split('\n', 1) for x in zsplit(git(root, 'config', '--local', '-z', '--get-regexp', r'^lean-code\.')) if '\n' in x)
     state = hashlib.blake2b(repr((changed, config.get('lean-code.test'))).encode(), digest_size=8).hexdigest()
-    if state != memory.get('state'):
+    if state != memory.get('state') or 'TESTS FAIL' in memory['line']:   # a test can fail at random: look again before saying so
         found, line = _inspect(root, sorted(changed), base, config, memory)
         keys = {_key(root, k, x) for k, xs in found.items() for x in xs}
         told = {x for x in memory.get('told', ()) if x in keys or not x.startswith('TEST ')}
@@ -718,14 +718,23 @@ def _check_turn(root, changed, base, memory, again):
     return {'systemMessage': memory['line']}, False
 
 
+def _comes_back(root, event, memory):
+    """True if the agent only waits for its own test run or a subagent: it wakes up later, and two test runs at the same time
+    disturb each other. Antigravity does not say what still runs. A command that never ends holds up only every second check."""
+    tasks, test = event.get('background_tasks') or (), (git(root, 'config', '--local', 'lean-code.test') or '').strip()
+    busy = event.get('fullyIdle') is False or any(test and test in t.get('command', '') for t in tasks)
+    memory['waited'] = busy and not memory.get('waited')
+    return memory['waited'] or any(t.get('type') == 'subagent' for t in tasks)
+
+
 def _guard(root, event, start):
     """Output of the hook or None. Remembers what has been checked."""
     dirty = _dirty(root)
     if dirty is None or event.get('source') == 'compact':   # no git; or in the middle of a turn, which has not been checked yet
         return None
     path, head, memory = _memory(root, event.get('session_id'), start)
-    out = go_on = None
-    if not start:
+    out, go_on = None, not start and _comes_back(root, event, memory)
+    if not start and not go_on:
         changed, base = _changed_since(root, memory, head, dirty)
         if any(map(ex.family, changed)):
             out, go_on = _check_turn(root, changed, base, memory, event.get('stop_hook_active'))
