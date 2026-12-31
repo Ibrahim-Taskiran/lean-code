@@ -50,6 +50,8 @@ what a program cannot judge, such as a good name, stays a rule.
 - **You wait for the guard.** Claude Code could run it in the background and wake the agent up. But then your line is not
   shown, your next request changes the files while the tests run, and a session without a user ends before the result is there.
 - **Tests that take more than 120 seconds** are stopped and stay off until the command changes. Nobody waits twice.
+- **Related tests only on request.** They are faster, but they can miss a test, so the whole suite stays the first choice.
+  The agent proposes them once, when the whole suite had to be stopped.
 - **The user sees one line** about every checked change. It does not go to the model.
 
 ## What was dropped

@@ -405,6 +405,63 @@ class TestGit(Base):
         write(self.root, 'src/a.py', 'x = "bug"\n')
         self.assertIn('AssertionError', self.hook()[0])   # it was fixed in between, so it is new again
 
+    def test_hook_runs_only_the_tests_of_the_changed_files(self):
+        write(self.root, 'check.py', 'import os, sys\nfor p in sys.argv[2:]:\n    if "bug" in open(p).read():\n'
+                                     '        sys.exit("error in " + os.path.basename(p))\nprint(open("say").read())\n')
+        self.commit('.')
+        for quote in '', '"':   # the user may have put quotes around it
+            git(self.root, 'config', 'lean-code.test', f'cd src && "{sys.executable}" ../check.py in-src {quote}{{files}}{quote}')
+            write(self.root, 'src/say', 'fine')
+            write(self.root, 'src/(group)/$id [x].ts', f'bug {quote}')
+            write(self.root, 'src/ok.ts', f'x {quote}')
+            agent, _ = self.hook()
+            self.assertIn('error in $id [x].ts', agent)
+            write(self.root, 'src/(group)/$id [x].ts', f'fine {quote}')
+            self.assertRegex(self.hook(stop_hook_active=True)[1], r'2 files, .* \| related tests passed \(\d+ s\)')
+        write(self.root, 'src/say', 'No test files found, exiting with code 0')
+        write(self.root, 'src/ok.ts', 'y')
+        self.assertIn('| no related tests |', self.hook()[1])
+        os.remove(os.path.join(self.root, 'src/ok.ts'))
+        self.assertIn('| no related tests |', self.hook()[1])
+        write(self.root, 'src/a&b.ts', 'bug')   # never as a part of a command
+        self.assertIn('| tests not run, too many files or a special character', self.hook()[1])
+
+    def test_hook_proposes_related_tests_if_all_take_too_long(self):
+        def stop():
+            event = json.dumps({'cwd': self.root, 'hook_event_name': 'Stop'}).encode()
+            with mock.patch.object(lean, '_run', return_value=(None, '')), mock.patch('sys.stdin', mock.Mock(buffer=io.BytesIO(event))):
+                out = json.loads(run(self.root, 'hook'))
+            return out.get('reason', ''), out.get('systemMessage', '')
+        git(self.root, 'config', 'lean-code.test', 'npm test')
+        write(self.root, 'package.json', '{"devDependencies": {"vitest": "4"}}')
+        write(self.root, 'src/a.py', 'x = 1\n')
+        self.assertIn('git config lean-code.test "npx vitest related --run {files}"', stop()[0])
+        self.assertIn('| tests stopped after 120 s and now off |', stop()[1])
+        write(self.root, 'src/a.py', 'x = 2\n')
+        agent, user = stop()
+        self.assertEqual(agent, '')   # proposed once
+        self.assertIn('| tests off, they take over 120 s |', user)
+        git(self.root, 'config', 'lean-code.test', 'npx vitest related --run {files}')
+        write(self.root, 'src/a.py', 'x = 3\n')
+        self.assertIn('| related tests stopped after 120 s', stop()[1])
+        write(self.root, 'src/a.py', 'x = 4\n')
+        self.assertIn('| related tests off, they', stop()[1])
+        write(self.root, 'src/b.py', 'x = 5\n')   # other files, other tests
+        self.assertIn('| related tests stopped after 120 s', stop()[1])
+
+    def test_subagents_get_the_rules(self):
+        def start(kind):
+            return self.hook_output(hook_event_name='SubagentStart', agent_type=kind)
+        out = json.loads(start('general-purpose'))['hookSpecificOutput']
+        self.assertEqual(out['hookEventName'], 'SubagentStart')
+        self.assertIn('## Lean code', out['additionalContext'])
+        self.assertEqual(start('Explore'), '')
+        write(self.root, 'src/ui/table.ts', COPY_TS)
+        start('general-purpose')
+        self.assertIn('SAME     sumOrders', self.hook()[0])   # the start of a subagent does not count as a check
+        write(self.root, 'CLAUDE.md', '<!-- lean:rules-start -->')
+        self.assertEqual(start('general-purpose'), '')
+
     def test_hook_commands_of_the_plugin(self):
         """Claude Code uses bash, Codex the shell of the user, Antigravity sh or cmd in the folder of the plugin. Folder names with
         a space and with other letters work."""
@@ -439,9 +496,9 @@ class TestGit(Base):
                     p = subprocess.run(call, input=stdin.encode(), capture_output=True, env=env, cwd=project)
                     self.assertEqual((p.returncode, p.stderr), (0, b''))
                     out = json.loads(p.stdout)
-                    self.assertIn('## Lean code' if event == 'SessionStart' else 'lean-code: 1 file, +2 -0',
+                    self.assertIn('## Lean code' if event != 'Stop' else 'lean-code: 1 file, +2 -0',
                                   out.get('systemMessage') or out['hookSpecificOutput']['additionalContext'])
-        for event, said in (('SessionStart', 'needs Python 3.9'), ('Stop', '')):   # without Python: say it once, not after every turn
+        for event, said in (('SessionStart', 'needs Python 3.9'), ('SubagentStart', ''), ('Stop', '')):   # without Python: say it once
             for name in hooks:
                 p = subprocess.run((bash, '-c', hooks[name][event][0]['hooks'][0]['command']), input=b'{}', capture_output=True,
                                    env={**env, 'PATH': project}, cwd=project)

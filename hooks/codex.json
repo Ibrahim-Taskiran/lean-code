@@ -12,6 +12,18 @@
         ]
       }
     ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 15,
+            "command": "python3 -I --version >/dev/null 2>&1 && exec python3 -I \"${CLAUDE_PLUGIN_ROOT}/lean-code/scripts/lean.py\" hook; python -I --version >/dev/null 2>&1 && exec python -I \"${CLAUDE_PLUGIN_ROOT}/lean-code/scripts/lean.py\" hook; py -3 -I --version >/dev/null 2>&1 && exec py -3 -I \"${CLAUDE_PLUGIN_ROOT}/lean-code/scripts/lean.py\" hook; exit 0",
+            "commandWindows": "py -3 -I -c \"import os, runpy; runpy.run_path(os.environ['CLAUDE_PLUGIN_ROOT'] + '/lean-code/scripts/lean.py', run_name='__main__')\" hook"
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
