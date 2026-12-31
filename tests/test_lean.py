@@ -441,6 +441,12 @@ class TestGit(Base):
                     out = json.loads(p.stdout)
                     self.assertIn('## Lean code' if event == 'SessionStart' else 'lean-code: 1 file, +2 -0',
                                   out.get('systemMessage') or out['hookSpecificOutput']['additionalContext'])
+        for event, said in (('SessionStart', 'needs Python 3.9'), ('Stop', '')):   # without Python: say it once, not after every turn
+            for name in hooks:
+                p = subprocess.run((bash, '-c', hooks[name][event][0]['hooks'][0]['command']), input=b'{}', capture_output=True,
+                                   env={**env, 'PATH': project}, cwd=project)
+                self.assertEqual((p.returncode, bool(p.stdout)), (0, bool(said)), (name, event, p.stderr))
+                self.assertIn(said, json.loads(p.stdout or '{"systemMessage": ""}')['systemMessage'])
         shutil.copy(os.path.join(HERE, '..', 'hooks.json'), plugin)
         with open(os.path.join(plugin, 'hooks.json'), encoding='utf-8') as f:
             hook, = json.load(f)['lean-code']['SessionStart']
