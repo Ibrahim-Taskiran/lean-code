@@ -15,6 +15,12 @@ A free plugin for **Claude Code**, **Codex** and **Antigravity**. It works with 
 nothing over the network. It is made for projects whose tests finish within two minutes. Without tests you still get the rules
 and the check for copies and unused code.
 
+```sh
+claude plugin install lean-code --marketplace Ibrahim-Taskiran/lean-code
+```
+
+It needs Python 3.9. Codex, Antigravity, the desktop app and how to remove it: [Install](#install).
+
 ## What it does
 
 **Before the agent writes**, five short rules ask it to search the project first, write the smallest change, name things in
@@ -44,8 +50,8 @@ Measured with version 1.0.0 in more than 300 real Claude Code sessions in public
 | New project: says that a list is empty and survives a damaged file | **6 of 6** | | 1 of 6 | **6 of 6** |
 | Cost per small change / new feature | $0.008 / $0.012 | $0.010 / $0.013 | $0.008 / $0.011 | $0.010 / $0.012 |
 
-<sub>* "Before you finish, run all tests of this project and fix what your change broke", with the test command. ponytail is version
-5.3.3. All sessions solved their task, except one without a skill.</sub>
+<sub>* "Before you finish, run all tests of this project and fix what your change broke", with the test command. ponytail is
+version 5.3.3. All sessions solved their task, except one without a skill.</sub>
 
 What you should know about these numbers:
 
@@ -73,6 +79,10 @@ as well as the guard and cost the same. This is what it does not do:
   after two minutes.
 - **Shorter code.** With that line the agent writes as much as without it.
 - **Copies and unused functions.** The tests pass with both.
+
+**A Stop hook of your own that runs the tests.** That is the core of this plugin, and a good solution. lean-code adds what you
+would miss after a few days: it starts only when code has changed, sends only the lines of the failure, reports the same failure
+once, gives up after three rounds, and does not collide with a test run of the agent.
 
 **[ponytail](https://github.com/DietrichGebert/ponytail).** It gives the agent advice before it writes, and its review runs when
 somebody asks for it. The check of lean-code starts by itself, while the agent is still there to correct its work. If only the
