@@ -3,11 +3,11 @@
 
   ab.py setup  --cache DIR                 clone pinned repos and install dependencies
   ab.py verify --cache DIR --refs DIR      hidden tests fail untouched and pass with reference patches
-  ab.py run    --cache DIR --skill-dir DIR --out runs.jsonl [--arms off,rules] [--tasks a,b] [--models haiku,sonnet]
+  ab.py run    --cache DIR --skill-dir DIR --out runs.jsonl [--arms off,plugin] [--tasks a,b] [--models haiku] [--runs 3]
   ab.py report runs.jsonl [more.jsonl ...]
 
 Arms: off = nothing; on = skill folder + rules block; rules = rules block only; plugin = this repository as a plugin
-(rules, search and guard); rival = another plugin, loaded from --rival DIR.
+(rules, search and guard, which gets the command of the project's own tests); any other name = a plugin from --plugin NAME=DIR.
 """
 import argparse
 import csv
@@ -32,6 +32,7 @@ CONFIG = json.loads((HERE / 'tasks.json').read_text(encoding='utf-8'))
 TASKS = {t['id']: t for t in CONFIG['tasks']}
 TOOLS = 'Bash,Read,Edit,Write,Glob,Grep,Skill'
 NOT_CODE = ['CLAUDE.md', 'AGENTS.md', '.claude', '.lean-code', 'node_modules', '*.lock', '*-lock.json']
+TEST_COMMAND = re.compile(r'\b(?:pytest|unittest|vitest|(?:npm|yarn)(?: run)? test|cargo (?:test|nextest))\b')
 TEST_PATH = re.compile(r'(^|/)(tests?|__tests__)/|(^|/)test_|_tests?\.|\.test\.')
 TOKENS = ('input', 'output', 'cache_read', 'cache_creation')
 # Outside the user profile: Claude Code reads CLAUDE.md / .claude from every parent of the working directory.
@@ -84,6 +85,9 @@ def setup(cache):
             sh([sys.executable, '-m', 'venv', cache / f'venv-{name}'])
         for cmd in repo['setup']:
             sh([c.replace('{venvpy}', str(py)).replace('{base}', str(base)) for c in cmd], cwd=base)
+        fine, log = own_tests(cache, name, base)   # also builds what `warm` copies into the runs
+        if not fine:
+            sys.exit(f"{name}: its own tests fail before any change\n{log}")
         (base / '.git' / 'ab-ready').write_text('')
         print('ready:', name)
 
@@ -103,22 +107,37 @@ def make_copy(cache, work, task):
             dst.symlink_to(src, target_is_directory=True)
     for src, dst in repo.get('copy', ()):
         shutil.copy(copy / src, copy / dst)
+    for d in repo.get('warm', ()):   # build results, as in a project that somebody works on
+        shutil.copytree(cache / 'base' / name / d, copy / d)
     return copy
 
 
-def run_env(cache, task, copy):
+def run_env(cache, repo, copy):
     env = {k: v for k, v in os.environ.items() if not (k.startswith('CLAUDE'))}
     env['CLAUDE_CODE_DISABLE_AUTO_MEMORY'] = '1'
-    if CONFIG['repos'][task['repo']].get('venv'):
-        env['PATH'] = str(venv_bin(cache, task['repo'])) + os.pathsep + env['PATH']
+    if CONFIG['repos'][repo].get('venv'):
+        env['PATH'] = str(venv_bin(cache, repo)) + os.pathsep + env['PATH']
         env['PYTHONPATH'] = str(copy)
     return env
+
+
+def own_tests(cache, repo, copy):
+    """Do the project's own tests pass, together with what the agent changed in them? The command is the one of the guard."""
+    for _ in range(2):   # tests with a time limit can fail on a busy computer
+        try:
+            r = subprocess.run(CONFIG['repos'][repo]['suite'], shell=True, cwd=copy, env={**run_env(cache, repo, copy), 'CI': '1'},
+                               timeout=900, stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8', errors='replace')
+        except subprocess.TimeoutExpired:
+            return False, 'timeout'
+        if r.returncode == 0:
+            break
+    return r.returncode == 0, (r.stdout + r.stderr)[-1500:]
 
 
 def hidden_test(cache, task, copy, command='test'):
     shutil.copytree(HERE / 'tests' / task['id'], copy, dirs_exist_ok=True)
     try:
-        r = sh(task[command], cwd=copy, env=run_env(cache, task, copy), check=False, timeout=900)
+        r = sh(task[command], cwd=copy, env=run_env(cache, task['repo'], copy), check=False, timeout=900)
     except subprocess.TimeoutExpired:
         return False, 'timeout'
     return r.returncode == 0, (r.stdout + r.stderr)[-1500:]
@@ -151,8 +170,8 @@ def verify(a):
 # ---------------------------------------------------------------- one agent run
 
 def claude_cmd(a, task, arm, model, copy, hook_log):
-    skill = a.skill_dir if arm == 'plugin' else copy / '.claude' / 'skills' / 'lean-code'
-    plugin = {'plugin': a.skill_dir.parent, 'rival': a.rival}.get(arm)
+    plugin = a.plugins.get(arm)
+    skill = (plugin or copy / '.claude' / 'skills') / 'lean-code'
     fwd, back = skill.as_posix(), str(skill)
     scripts = ['.claude/skills/lean-code/scripts/lean.py', f'{fwd}/scripts/lean.py',
                f'{back}/scripts/lean.py', str(skill / 'scripts' / 'lean.py')]
@@ -176,8 +195,9 @@ def claude_cmd(a, task, arm, model, copy, hook_log):
 
 def parse_stream(text):
     """Metrics that come from the stream-json log."""
-    m = {'skill_triggered': False, 'hooks': []}
+    m = {'skill_triggered': False, 'hooks': [], 'guard': []}   # guard: what it told the agent
     calls, failed = {}, set()   # tool_use id -> lean.py command; ids whose call was denied or failed
+    tests = None   # commands of the agent that ran tests after its last edit
     for line in text.splitlines():
         try:
             e = json.loads(line)
@@ -188,6 +208,14 @@ def parse_stream(text):
                                                'mcp_servers', 'tools', 'memory_paths', 'output_style')}
         elif e.get('type') == 'system' and str(e.get('subtype')).startswith('hook_'):
             m['hooks'] = sorted({*m['hooks'], e.get('hook_name') or e.get('hook_event') or '?'})
+            if e.get('subtype') == 'hook_response' and e.get('hook_event') == 'Stop' and (e.get('stdout') or '')[:1] == '{':
+                answer = json.loads(e['stdout'])
+                m['guard'] += [answer['reason']] if 'reason' in answer else []
+                m['guard_line'] = answer.get('systemMessage')
+        elif e.get('type') == 'rate_limit_event':
+            info = e.get('rate_limit_info', {})
+            m['paid'] = bool(info.get('isUsingOverage'))
+            m['usage'] = {k: v.get('utilization') for k, v in info.get('unifiedWindows', {}).items()}
         elif e.get('type') == 'assistant':
             for c in e['message']['content']:
                 if c.get('type') != 'tool_use':
@@ -196,6 +224,10 @@ def parse_stream(text):
                 cmd = arg.get('command', '')
                 if c['name'] == 'Skill' and 'lean-code' in json.dumps(arg) or 'lean.py' in cmd:
                     m['skill_triggered'] = True
+                if c['name'] in ('Edit', 'Write'):
+                    tests = []
+                elif tests is not None and TEST_COMMAND.search(cmd):
+                    tests.append(cmd)
                 calls[c.get('id')] = cmd
         elif e.get('type') == 'user' and isinstance(e['message']['content'], list):
             failed |= {c.get('tool_use_id') for c in e['message']['content'] if c.get('is_error')}
@@ -209,6 +241,7 @@ def parse_stream(text):
             m.update(cost=e.get('total_cost_usd'), turns=e.get('num_turns'), seconds=e.get('duration_ms', 0) / 1000,
                      result=e.get('subtype'), denials=[d.get('tool_input', {}).get('command') or d.get('tool_name')
                                                        for d in e.get('permission_denials') or []])
+    m['tested'] = None if tests is None else any(cmd not in m.get('denials', ()) for cmd in tests)
     for verb in ('find', 'check'):
         rx = r'lean\.py["\']?\s+(?:--root\s+\S+\s+)?%s\b' % verb
         m[f'{verb}_calls'] = sum(len(re.findall(rx, cmd)) for i, cmd in calls.items() if i not in failed)
@@ -258,17 +291,19 @@ def diff_metrics(copy, task):
             'reused': bool(reused) if task['expected'] else None}
 
 
-def one_run(a, task, arm, model):
+def one_run(a, task, arm, model, n):
     copy = make_copy(a.cache, a.work, task)
-    env = run_env(a.cache, task, copy)
+    env = run_env(a.cache, task['repo'], copy)
     lean = a.skill_dir / 'scripts' / 'lean.py'
     if arm in ('on', 'rules'):
         sh([sys.executable, lean, '--root', copy, 'install', '--target', 'CLAUDE.md',
             *(['--link', 'claude', '--copy'] if arm == 'on' else [])], cwd=copy)
+    if arm in a.plugins and (a.plugins[arm] / 'lean-code').is_dir():
+        git(copy, 'config', 'lean-code.test', CONFIG['repos'][task['repo']]['suite'])
     git(copy, 'add', '-A')
     git(copy, 'commit', '-q', '--allow-empty', '-m', 'setup')
 
-    name = f'{task["id"]}-{arm}-{model}'
+    name = f'{task["id"]}-{arm}-{model}-{n}'
     log = a.work / 'logs' / f'{name}.jsonl'
     hook_log = a.work / 'logs' / f'{name}.memory.jsonl'
     hook_log.unlink(missing_ok=True)
@@ -290,25 +325,20 @@ def one_run(a, task, arm, model):
     m['memory_files'] = memory
     m['leak'] = [p for p in memory if not os.path.normcase(os.path.realpath(p)).startswith(root)]
 
-    index = copy / '.lean-code' / 'index.db'
-    if index.exists():
-        db = sqlite3.connect(index)
-        told = db.execute("SELECT value FROM meta WHERE key='told'").fetchone()
-        db.close()
-        m['hook_findings'] = json.loads(told[0]) if told else []
     check = sh([sys.executable, lean, '--root', copy, 'check'], cwd=copy, env=env, check=False).stdout
     m['dup_similar'] = len(re.findall(r'^(SAME|DUP) ', check, re.M))
     m.update(diff_metrics(copy, task))
+    m['own_tests'], m['own_tests_tail'] = own_tests(a.cache, task['repo'], copy)
     m['passed'], m['test_tail'] = hidden_test(a.cache, task, copy)
     # Large input under a time limit. The prompt does not mention size, so this is not part of `passed`.
     m['scales'] = hidden_test(a.cache, task, copy, 'scale')[0] if m['passed'] and 'scale' in task else None
     drop_build(task, copy)
-    return {'task': task['id'], 'arm': arm, 'model': model, 'size': task['size'], 'language': task['language'],
+    return {'task': task['id'], 'arm': arm, 'model': model, 'n': n, 'size': task['size'], 'language': task['language'],
             'copy': str(copy), **m}
 
 
 def key(r):
-    return r['task'], r['arm'], r['model']
+    return r['task'], r['arm'], r['model'], r.get('n', 1)
 
 
 def read_runs(path):
@@ -321,29 +351,34 @@ def run(a):
         if (parent / 'CLAUDE.md').exists() or (parent / '.claude').exists():
             sys.exit(f'--work {a.work}: {parent} has CLAUDE.md or .claude, which would leak into the sessions')
     done = {key(r) for r in read_runs(a.out) if 'error' not in r}
-    todo = [(TASKS[t], arm, m) for m in a.models for t in a.tasks for arm in a.arms if (t, arm, m) not in done]
+    todo = [(TASKS[t], arm, m, n) for n in range(1, a.runs + 1) for m in a.models for t in a.tasks for arm in a.arms
+            if (t, arm, m, n) not in done]
     print(f'{len(todo)} runs to do, {len(done)} already in {a.out}', flush=True)
     lock, stop = threading.Lock(), threading.Event()
 
     def job(item):
-        task, arm, model = item
+        task, arm, model, n = item
         if stop.is_set():
             return
         try:
-            r = one_run(a, task, arm, model)
+            r = one_run(a, task, arm, model, n)
         except Exception as e:  # recorded, and retried on the next invocation
             if a.dry_run:
                 raise
-            r = {'task': task['id'], 'arm': arm, 'model': model, 'error': str(e)[:1000]}
+            r = {'task': task['id'], 'arm': arm, 'model': model, 'n': n, 'error': str(e)[:1000]}
         if r is None:
             return
         with lock:
             with open(a.out, 'a', encoding='utf-8') as f:
                 f.write(json.dumps(r) + '\n')
-            print(*key(r), r.get('error') or f'passed={r["passed"]} cost={r["cost"]:.3f} turns={r["turns"]}', flush=True)
+            print(*key(r), r.get('error') or f'passed={r["passed"]} own_tests={r["own_tests"]} cost={r["cost"]:.3f} '
+                  f'turns={r["turns"]} guard={len(r["guard"])} usage={r.get("usage")}', flush=True)
         if r.get('leak'):
             stop.set()
             print('ISOLATION BROKEN, stopping:', r['leak'], flush=True)
+        if r.get('paid') or max((r.get('usage') or {}).values(), default=0) > a.max_usage:
+            stop.set()
+            print('usage limit reached, stopping; start again later to go on', flush=True)
 
     with ThreadPoolExecutor(a.jobs) as pool:
         list(pool.map(job, todo))
@@ -352,9 +387,9 @@ def run(a):
 
 # ---------------------------------------------------------------- report
 
-METRICS = ('passed', 'scales', 'cost', 'total_tokens', *TOKENS, 'turns', 'seconds', 'added_code_lines', 'added_test_lines',
-           'ccn_mean', 'ccn_max', 'dup_similar', 'reused', 'skill_triggered', 'find_calls', 'check_calls',
-           'denied')
+METRICS = ('passed', 'own_tests', 'tested', 'scales', 'cost', 'total_tokens', *TOKENS, 'turns', 'seconds',
+           'added_code_lines', 'added_test_lines', 'ccn_mean', 'ccn_max', 'dup_similar', 'reused', 'skill_triggered',
+           'find_calls', 'check_calls', 'denied')
 RATIOS = ('cost', 'total_tokens', 'output', 'turns', 'seconds', 'added_code_lines', 'added_test_lines')
 
 
@@ -369,13 +404,17 @@ def change(pairs, metric):
 
 
 def summarize(runs):
-    by_key = {key(r): r for r in runs if 'error' not in r}   # last successful run wins
-    for r in by_key.values():
-        r['total_tokens'] = sum(r[t] for t in TOKENS)
-        r['added_test_lines'] = r['added_lines'] - r['added_code_lines']
-        r['denied'] = len(r['denials'])
+    runs = [r for r in runs if 'error' not in r]
+    by_key = {}
+    for r in runs:
+        r.update(total_tokens=sum(r[t] for t in TOKENS), added_test_lines=r['added_lines'] - r['added_code_lines'],
+                 denied=len(r['denials']))
+        by_key.setdefault(key(r)[:3], []).append(r)
+    for k, rs in by_key.items():   # one row per task: the mean of its runs
+        known = {m: [r[m] for r in rs if r.get(m) is not None] for m in METRICS}
+        by_key[k] = {m: statistics.mean(xs) if xs else None for m, xs in known.items()}
     arms = [x for x in dict.fromkeys(k[1] for k in by_key) if x != 'off']
-    out = [f'# A/B report: {len(by_key)} runs', 'Means; booleans are shares (0..1). Change = geometric mean of the per-task '
+    out = [f'# A/B report: {len(runs)} runs', 'Means; booleans are shares (0..1). Change = geometric mean of the per-task '
            'ratios to `off` with a bootstrap 95% interval.']
     for model in sorted({k[2] for k in by_key}):
         tasks = [t for t in TASKS if all((t, x, model) in by_key for x in ('off', *arms))]
@@ -408,7 +447,9 @@ def main():
     ap.add_argument('--work', type=Path, default=DEFAULT_WORK, help='run copies and logs (default: %(default)s)')
     ap.add_argument('--refs', type=Path, help='verify: folder with <task>.patch reference solutions')
     ap.add_argument('--skill-dir', type=Path)
-    ap.add_argument('--rival', type=Path, help='plugin folder for the arm `rival`')
+    ap.add_argument('--plugin', action='append', default=[], metavar='NAME=DIR', help='another plugin to compare with')
+    ap.add_argument('--runs', type=int, default=1, help='sessions per task and arm (default: %(default)s)')
+    ap.add_argument('--max-usage', type=float, default=1, help='start no session above this share of the usage limits, 0..1')
     ap.add_argument('--budget', type=float, default=0.5, help='limit per session in US dollars (default: %(default)s)')
     ap.add_argument('--out', type=Path, help='results, one JSON line per run; finished runs are skipped')
     ap.add_argument('--tasks', type=lambda s: s.split(','), default=list(TASKS))
@@ -425,6 +466,9 @@ def main():
         if getattr(a, n) is None:
             ap.error(f'--{n.replace("_", "-")} is required')
         setattr(a, n, getattr(a, n).resolve())
+    a.plugins = {k: Path(v).resolve() for k, v in (x.split('=', 1) for x in a.plugin)}
+    if a.skill_dir:
+        a.plugins['plugin'] = a.skill_dir.parent
     a.work = a.work.resolve()
     a.work.mkdir(parents=True, exist_ok=True)
     if a.command == 'setup':
