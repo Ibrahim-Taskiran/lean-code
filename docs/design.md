@@ -37,6 +37,9 @@ what a program cannot judge, such as a good name, stays a rule.
 
 ## Decisions about the guard
 
+- **The guard runs the tests itself** instead of telling the agent to. One line in `CLAUDE.md` that says "run all tests" was as
+  reliable and cost the same, but `npm test` can wait for changes forever, and then the agent waits too, in our runs for ten
+  minutes. The guard sets `CI=1` and has a limit. An agent can also forget the run, or start only a part of the tests.
 - **Tests first**, then copies and unused functions, so that a problem with the index cannot hide a test result.
 - **What changed since its last check** in this session is checked, also if the agent has committed it. Pulled work is not.
   Each session has a small file of its own in `.git/lean-code/`, so nothing shows up in the project.
@@ -60,6 +63,8 @@ what a program cannot judge, such as a good name, stays a rule.
 | Reference files that the agent can open | read once in 15 tasks |
 | `find`, a search in the names of the project | agents called it in about a third of the sessions, and reused as much and wrote as little without it |
 | `check` as a fixed step | extra calls without a use in most tasks |
+| Rules that name the test command, so that the agent runs all tests before the guard does | as reliable as the guard alone, but new features cost 18% more |
+| No test run of the guard if the agent has just run all tests | possible in 7 of 69 sessions; the agent mostly sends the output through `tail`, so the result is lost |
 | Hint by name while the agent writes | named the right helper in 2 of 22 missed cases |
 | Search with the words of the request, before the agent starts | the right helper for 2 to 7 of 60 needs |
 | Forgotten twin of a changed function | 24 reports, 4 of them right |

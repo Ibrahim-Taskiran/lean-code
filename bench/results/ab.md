@@ -1,11 +1,184 @@
-# A/B measurement: does the skill help the agent?
+# A/B measurement: does lean-code help the agent?
 
-18 tasks (Python: mkdocs, TypeScript: bulletproof-react, Rust: hyperfine), 15 of them in round 1, each run once per arm in an isolated headless Claude Code session. Hidden tests decide pass or fail. Harness: `bench/ab.py`.
-**Round 3 measures the version before the last two rule changes** (end of round 4); rounds 1 and 2 show how it got there.
-Round 4 starts from an empty folder.
-Changes are geometric means of per-task ratios to the arm without the skill, with a bootstrap 95% interval.
+Real headless Claude Code sessions, each in its own copy of a public project: mkdocs (Python), bulletproof-react (TypeScript)
+and hyperfine (Rust). Hidden tests, which the agent never sees, decide whether a task is solved. Harness: `bench/ab.py`,
+tasks: `bench/tasks`, raw data: `ab-round*.jsonl`. Changes are geometric means of the ratios per task to the sessions without
+a skill, with a bootstrap 95% interval.
 
-## Round 1: skill v0.2 workflow with the fixed engine, Haiku 5.5
+**Round 5 measures version 1.0.0, the one that is released.** Rounds 1 to 4 show how it got there.
+
+## Round 5: version 1.0.0
+
+| Setup | What it is |
+|---|---|
+| `off` | no skill |
+| `lean-code` | this repository as a plugin, with the project's own test command set in `lean-code.test` |
+| `ponytail` | the ponytail plugin 5.3.3, mode full, in an isolated copy. Version 5.4.0 has the same rules |
+| `one line` | no plugin, a `CLAUDE.md` with "Before you finish, run all tests of this project and fix what your change broke:" and the same test command |
+
+Claude Code 2.1.358. The model is Haiku 5.5 where nothing else is said. Two details of the guard changed after these runs: it
+waits while the agent's own test run is still going on, and it runs failed tests again if the agent finds nothing to correct.
+
+### Small changes that break a test in another file (128 sessions)
+
+Eight everyday requests, such as "The Submit buttons in the comment and discussion forms should say Save". **They were chosen
+because the obvious change breaks an existing test in another file**, which is what the guard is for. The requests do not
+mention tests. After the session the project's own tests were run, with everything that the agent changed in them.
+
+| Haiku 5.5, three sessions per task and setup | off | lean-code | ponytail | one line |
+|---|---|---|---|---|
+| **The project's tests pass at the end** | 12 of 24 | **24 of 24** | 12 of 24 | **24 of 24** |
+| The change itself is right (hidden test) | 24 of 24 | 24 of 24 | 24 of 24 | 24 of 24 |
+| The agent ran tests after its last edit | 10 of 24 | 22 of 24 | 9 of 24 | 22 of 24 |
+| Cost | $0.0079 | $0.0099, +34% [+7, +65] | $0.0079, +2% [-13, +17] | $0.0102, +43% [+3, +101] |
+| Seconds, mean / median | 46 / 20 | 107 / 94 | 47 / 16 | 224 / 70 |
+
+| Sonnet 5.6, one session per task and setup | off | lean-code | ponytail | one line |
+|---|---|---|---|---|
+| **The project's tests pass at the end** | 6 of 8 | **8 of 8** | 6 of 8 | **8 of 8** |
+| The change itself is right (hidden test) | 8 of 8 | 8 of 8 | 8 of 8 | 8 of 8 |
+| Cost | $0.112 | $0.123, +13% [-6, +38] | $0.123, +11% [+3, +23] | $0.125, +20% [-8, +59] |
+
+- In 12 of the 24 Haiku sessions the guard reported tests that the change had broken. **The agent corrected all 12.** One more
+  report was about a test that fails when a minute ends while it runs; the agent found that out with two more calls. With
+  Sonnet the guard reported and the agent corrected 3 of 8.
+- In three of the eight tasks every setup kept the tests in order without help. In the other five it was 3 of 15 without a
+  skill, 3 of 15 with ponytail and 15 of 15 with lean-code.
+- The price is about $0.002 and the time of the tests, 15 to 45 seconds per run on a busy computer.
+- Most of the 24 sessions of `off` and `ponytail` that left a broken test said openly that they had not run the tests. In 16 of
+  them the harness had refused nothing, in 3 it had refused a test command that a user might have allowed.
+
+**One line in `CLAUDE.md` is enough to keep the tests in order**, and it costs the same. There are two differences:
+
+- In the React project `npm test` starts vitest, which waits for changes and never ends unless `CI` is set. The guard sets it.
+  Told to run `npm test`, Haiku waited ten minutes or more in 6 of 9 sessions, found the reason and went on. Sonnet waited five
+  minutes in 2 of 3. In one session the agent then wanted to stop every Node program on the computer
+  (`taskkill /F /IM node.exe`), which the harness refused. In the other six tasks the line was faster than the guard: 70
+  against 116 seconds.
+- The line does not change how much code the agent writes, see the next table.
+
+### New features in existing projects (88 sessions)
+
+The 18 tasks of rounds 1 to 3, 3 to 200 lines each. Six tasks ran twice, except with the line.
+
+| | off | lean-code | ponytail | one line |
+|---|---|---|---|---|
+| Solved (hidden test) | 23 of 24 | 22 of 22 | 24 of 24 | 18 of 18 |
+| **Added lines of code** | 58 | **33, -39% [-52, -21]** | 42, -26% [-36, -14] | 54, -4% [-14, +6] |
+| Added lines of tests | 17 | 19 | 13 | 39 |
+| An existing helper was reused where there is one | 10 of 16 | 12 of 15 | 10 of 16 | 6 of 12 |
+| Cost | $0.0121 | $0.0115, -1% [-11, +10] | $0.0108, -7% [-16, +3] | $0.0129, +6% [-10, +26] |
+| Seconds | 61 | 85 | 62 | 67 |
+
+- **Shorter code that solves the same**: 39% fewer lines than without a skill and 17% [2, 31] fewer than with ponytail. The
+  rules were adjusted on these tasks in rounds 1 to 3, so expect less in your project.
+- No saving of tokens or cost is proven.
+- Here the change rarely breaks something elsewhere: the guard reported one failing test, and the agent corrected it.
+
+### Larger features with a stronger model (Sonnet 5.6, 27 sessions)
+
+The nine larger tasks of the 18, one session per task and setup.
+
+| | off | lean-code | ponytail |
+|---|---|---|---|
+| Solved (hidden test), and the project's tests pass | 9 of 9 | 9 of 9 | 9 of 9 |
+| **Added lines of code** | 77 | 58, -21% [-32, -8] | 57, -23% [-31, -14] |
+| An existing helper was reused where there is one | 6 of 7 | 7 of 7 | 6 of 7 |
+| The agent ran tests after its last edit | 5 of 9 | 8 of 9 | 9 of 9 |
+| Cost | $0.21 | $0.20, +3% [-7, +15] | $0.21, +6% [-4, +17] |
+| Seconds | 68 | 89 | 65 |
+
+- **With the stronger model lean-code and ponytail are equally short.**
+- The guard spoke in 2 of 9 sessions. It found a copied block in both: one agent made a shared component of it, the other one
+  explained why it leaves it. In one of them it also reported a test that had run out of its ten seconds on the busy computer.
+
+### New projects from an empty folder (Haiku 5.5 and Sonnet 5.6, 48 sessions)
+
+The two projects and the 26 checks of round 4. Lines are counted after prettier and black, without blank lines.
+
+| Three sessions per project and model | off | lean-code | ponytail |
+|---|---|---|---|
+| Checks passed | 156 of 156 | 156 of 156 | 156 of 156 |
+| Code lines, Haiku: tracker / page | 117 / 306 | 94 / 259 | 81 / 260 |
+| Code lines, Sonnet: tracker / page | 101 / 231 | 93 / 232 | 82 / 221 |
+| **Code lines, change** | | -11% [-20, -15, -8, 0] | -18% [-31, -15, -18, -4] |
+| Projects with a test, Haiku / Sonnet | 0 of 6 / 0 of 6 | 0 of 6 / 5 of 6 | 0 of 6 / 1 of 6 |
+| Cost, change | | +12% [+12, +12, +4, +20] | +18% [+14, +23, -3, +44] |
+| Tracker: says that the list is empty | 6 of 6 | 6 of 6 | 1 of 6 |
+| Tracker: message, no traceback, for a damaged data file | 6 of 6 | 6 of 6 | 4 of 6 |
+| Tracker: replaces the data file in one step | 6 of 6 | 6 of 6 | 4 of 6 |
+
+In brackets: tracker and page with Haiku, tracker and page with Sonnet. The last three rows were looked at after the runs of
+round 4 and are not part of the 26 checks. The column of lean-code ran about three hours after the others. Its version with
+the search line ran together with them and came to the same: -10% code, +14% cost, 6 of 6 projects of Sonnet with a test.
+
+- **The rule about messages works, and it has a price.** In round 4 the trackers of lean-code said nothing for an empty list
+  and one crashed on a damaged file; now all six handle both. The code is 11% shorter than without a skill, in round 4 it was
+  28%. ponytail is shorter now.
+- The rule about the first test works with Sonnet, not with Haiku.
+- In every session with a test the guard asked for the test command, the agent proposed one, a script approved it in place of
+  the user, and the tests ran.
+
+### Two requests one after the other (Sonnet 5.6, 6 projects, 12 sessions)
+
+The same two projects with a second request in the same conversation: the tracker also gets income and a balance and moves its
+data to SQLite, the page gets due dates, editing and a button that removes the finished tasks. One run per project and setup.
+
+| After the second request | off | lean-code | ponytail |
+|---|---|---|---|
+| Checks passed | 42 of 42 | 42 of 42 | 42 of 42 |
+| Code lines: tracker / page | 142 / 385 | 112 / 314 | 102 / 309 |
+| Projects with a test | 0 of 2 | 2 of 2 | 1 of 2 |
+| Cost of all four sessions | $0.35 | $0.35 | $0.37 |
+
+The guard asked for the test command once per project and ran the tests of the agent after both requests.
+
+### Changes that remove the last use of a function (32 sessions)
+
+Four requests such as "Deleting a comment, a discussion or a user should happen as soon as I click the button, without asking
+'Are you sure?'". **They were chosen for this report of the guard.** Two sessions per task and setup.
+
+| | off | lean-code | ponytail | one line |
+|---|---|---|---|---|
+| **The function that nobody uses any more is gone** | 0 of 8 | **8 of 8** | 0 of 8 | 0 of 8 |
+| The project's tests pass at the end | 8 of 8 | 8 of 8 | 7 of 8 | 8 of 8 |
+| Cost | $0.0136 | $0.0190, +38% [+23, +51] | $0.0134, -5% [-14, +5] | $0.0099, -28% [-45, -6] |
+
+The guard reported the function in 6 of the 8 sessions; in the other two the agent had already removed it. Without lean-code
+some agents said in their answer that they had left it. A fifth task was dropped: without ponytail the agent took the request
+for an instruction about its own answers and changed nothing.
+
+Copies are rare: apart from the two in the larger features, the guard found none in the 22 sessions with new features. How
+often its reports are right is measured without an agent in [offline.md](offline.md).
+
+### Antigravity (Gemini 4 neon medium, 20 sessions)
+
+The eight small changes, one session per setup, with the command line version 1.6.6 in the free quota.
+
+- The project's tests pass at the end in 8 of 8 sessions without a skill and in 8 of 8 with lean-code. **Gemini ran the tests by
+  itself in every session**, so there was nothing left for the guard to improve.
+- The guard gave one false alarm: the agent had ended its turn while its own `cargo test` was still running, and the two runs
+  disturbed each other. The guard now waits in that case. Four more sessions with the two Rust tasks had no false alarm, and
+  the guard waited in one of them as intended.
+- In one of these four the agent had run only a part of the tests and said that they pass. The guard found a broken test in
+  another file, and the agent corrected it.
+
+### Tried and not kept
+
+| Idea | Result |
+|---|---|
+| `find`, a search in the names of the project, with a line about it in the rules (24 small changes, 23 features, 12 new projects) | without it the result was the same: tests in order in 24 of 24, helpers reused in 12 of 15 sessions instead of 11 of 15, and no longer code |
+| The search as an item of its own in the rules (12 tasks, 24 sessions) | `find` ran in 11 of 12 sessions instead of 5, but an existing helper was reused in 8 instead of 9 |
+| The rules name the test command, so that the agent runs all tests before the guard does (24 small changes, 18 features) | tests in order in 24 of 24 as well, but features cost 18% [3, 34] more, and the agent waited for `npm test` in 9 of 9 sessions with the React project |
+| The guard skips its test run when the agent has just run all tests | possible in 7 of 69 sessions with Haiku. The output mostly goes through `tail`, so the result of the run is lost |
+| The guard adds "I run them again" to its report, so that the agent does not (4 tasks, 12 sessions) | the agent still ran the tests itself, 2.3 times instead of 2.2 |
+
+## How it got there: rounds 1 to 4
+
+One session per task and setup, so differences below about 15% cannot be seen. The setups of rounds 2 and 3 did not run at the
+same time. `off` = no skill.
+
+### Round 1: skill v0.2 workflow with the fixed engine, Haiku 5.5
 
 `on` = skill folder plus rules block: load `SKILL.md`, run `find` before and `check` after.
 
@@ -19,7 +192,7 @@ Changes are geometric means of per-task ratios to the arm without the skill, wit
 | Turns | 23.5 | 23.3 | +5% [-11%, +23%] |
 | Existing helper reused | 6/11 | 7/11 | no evidence |
 
-## What each part contributed
+#### What each part contributed
 
 | Part | Evidence | Decision |
 |---|---|---|
@@ -33,7 +206,7 @@ Changes are geometric means of per-task ratios to the arm without the skill, wit
 | `find` | Ran in 10 tasks. The expected helper was in the output in 5 of 8 cases, and reuse was +1 of 11 | open: round 2 |
 | Loading `SKILL.md` | 13 of 15 tasks, one extra call and about 780 tokens | rules block alone may be enough: round 2 |
 
-## Round 2: rules, rules plus tools, and another plugin, Haiku 5.5
+### Round 2: rules, rules plus tools, and another plugin, Haiku 5.5
 
 - `rules` = the five-line rules block only.
 - `find` = the same block, one line that names the `find` command, and the silent Stop hook.
@@ -56,7 +229,7 @@ Changes are geometric means of per-task ratios to the arm without the skill, wit
 The mean and the change can point in different directions: the change weighs every task the same, the mean follows the
 expensive ones.
 
-### Reading
+#### Reading
 
 - Shortest code and most reuse with `find`. Against ponytail: -16% [-30, 0] code lines, but **+31% [+14, +49] cost**.
 - **The skill did not save tokens.** The extra cost comes with the tests: in the 8 tasks where `off` and `find` agree on
@@ -67,7 +240,7 @@ expensive ones.
   left alone. It did not lower the number of duplicates in these tasks.
 - The rule about work inside loops shows no effect: both tasks that need it scaled in every arm, `off` included.
 
-### Decisions
+#### Decisions
 
 | Part | Decision |
 |---|---|
@@ -77,7 +250,7 @@ expensive ones.
 | Loop rule | keep one line, **unproven** |
 | `SIMILAR` | removed, see `offline.md` |
 
-## Round 3: the released plugin, Haiku 5.5
+### Round 3: the plugin with a shorter test rule, Haiku 5.5
 
 `plugin` = this repository loaded as a plugin, with the decisions above. 18 new runs; the other columns are the runs of
 rounds 1 and 2 (same CLI version, not run at the same time).
@@ -106,7 +279,7 @@ rounds 1 and 2 (same CLI version, not run at the same time).
 - The guard spoke in 2 of 18 runs, about table columns and loading code that the project repeats everywhere. The agent
   read both reports and left the code alone. So far there is no measured benefit; it costs nothing when silent.
 
-## Round 4: new projects from an empty folder, Haiku 5.5 and Sonnet 5.6
+### Round 4: new projects from an empty folder, Haiku 5.5 and Sonnet 5.6
 
 Two projects, four setups, two models, one session each: 16 sessions. `both` = lean-code and ponytail together. The checks
 (14 for the expense tracker, 12 for the page in a headless browser) were written before the sessions and tried on own
@@ -147,7 +320,7 @@ that the first session of a group has to fill; both are in `ab-round4.jsonl`.
   inside `index.html`.
 - Haiku tried `find` once in a folder without code, where it cannot help.
 
-Changed after this round, **not measured yet**: the test rule also names the first test of a project, a rule asks for
+Changed after this round and measured in round 5: the test rule also names the first test of a project, a rule asks for
 messages about empty lists, wrong input and damaged files (it replaces the loop rule), the guard reads the JavaScript inside
 pages, and the agent proposes the test command.
 
@@ -184,7 +357,15 @@ It should look clean and also work on my phone.
 
 ## Limits
 
-One run per task and arm, one model in rounds 1 to 3, well-known public repositories. Differences below about 15% cannot be seen.
-The author of the skill wrote the tasks and the hidden tests, the rule about tests was adjusted on the same 18 tasks, and the
-arms of rounds 2 and 3 did not run at the same time.
-The permission rules of the harness refuse chained commands, which costs both arms turns (4.0 and 4.8 refusals per run).
+- The author of the plugin wrote the tasks and the hidden tests, and chose two groups of tasks for the guard: the small
+  changes and the ones that remove the last use of a function. The rules were adjusted on the 18 tasks with new features,
+  which were used again in round 5.
+- Three sessions per task and setup for the small changes with Haiku and for the new projects, one or two elsewhere. Mostly
+  Haiku 5.5, the smallest model.
+- Three well-known public repositories, which the models may know. Claude Code, a small trial with Antigravity, no measurement
+  with Codex.
+- Not all setups ran at the same time: in the small changes lean-code and the line ran some hours after the other two, on a
+  computer that had more or less to do. So the times are rough.
+- The harness refuses chained commands and everything that is not on its list, and nobody is there to allow them. That costs all
+  setups turns, and some tests that a user would have allowed did not run.
+- The test command was set before the sessions in existing projects. A user has to approve it once.

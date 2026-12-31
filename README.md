@@ -2,14 +2,17 @@
 
 [![tests](https://github.com/Ibrahim-Taskiran/lean-code/actions/workflows/test.yml/badge.svg)](https://github.com/Ibrahim-Taskiran/lean-code/actions/workflows/test.yml)
 
+**Your coding agent says "done", but a test in another file is broken.** With lean-code the agent hears about it before you do,
+and corrects it.
+
 AI writes short code that fits your project. When it is done, a guard runs your tests and reports copies and unused code.
 
 ![Example. You: an empty table says "No Entries Found", make that "Nothing here yet". The agent changes it and says that it has not run the tests. lean-code answers that a test in another file fails. The agent corrects it. lean-code: 3 files, tests passed, no copies, no unused functions.](docs/demo.svg)
 
 <sub>A real session with Claude Haiku 5.5 in [bulletproof-react](https://github.com/alan2207/bulletproof-react), shortened.</sub>
 
-A free plugin for **Claude Code**, **Codex** and **Antigravity**. It works with any programming language, and nothing leaves
-your computer.
+A free plugin for **Claude Code**, **Codex** and **Antigravity**. It works with any programming language and sends
+nothing over the network.
 
 ## What it does
 
@@ -27,27 +30,55 @@ nothing, so that costs 0 tokens. You get one line in any case.
 
 ## Does it help?
 
-| | no skill | lean-code | ponytail 5.3.3 |
-|---|---|---|---|
-| Existing projects: added code lines per task | 58.7 | **36.6** (-39%) | 43.2 (-32%) |
-| Existing projects: tasks solved | 17 of 18 | 17 of 18 | 18 of 18 |
-| Existing projects: cost per task | $0.0136 | $0.0123 | $0.0109 |
-| New projects: code lines, four runs | 762 | **558** | 607 |
-| New projects: checks passed | 52 of 52 | 52 of 52 | 52 of 52 |
+Measured with version 1.0.0 in more than 300 real Claude Code sessions in public projects:
 
-So it gives **shorter code at about the same cost**. What the numbers do not show:
+| | no skill | a line in `CLAUDE.md`: "run all tests" | [ponytail](https://github.com/DietrichGebert/ponytail) 5.3.3 | lean-code |
+|---|---|---|---|---|
+| **A small change that breaks a test in another file** | | | | |
+| all tests of the project pass at the end | 12 of 24 | **24 of 24** | 12 of 24 | **24 of 24** |
+| the same with a stronger model, Sonnet 5.6 | 6 of 8 | **8 of 8** | 6 of 8 | **8 of 8** |
+| cost per change | $0.008 | $0.010 | $0.008 | $0.010 |
+| **A change that removes the last use of a function** | | | | |
+| the unused function is gone at the end | 0 of 8 | 0 of 8 | 0 of 8 | **8 of 8** |
+| **A new feature in an existing project** | | | | |
+| solved | 23 of 24 | 18 of 18 | 24 of 24 | 22 of 22 |
+| added lines of code | 58 | 54 | 42 | **33** |
+| the same with Sonnet 5.6, larger features | 77 | | **57** | **58** |
+| cost per feature | $0.012 | $0.013 | $0.011 | $0.012 |
+| **A new project from an empty folder** | | | | |
+| lines of code | 189 | | **161** | 170 |
+| says that a list is empty and survives a damaged file | 6 of 6 | | 1 of 6 | 6 of 6 |
 
-- **Short had a price in the new projects.** There was no message for an empty list and no test, one program crashed on a
-  damaged data file, and one could lose data if it stopped while saving. The code without a skill only lacked the tests.
-  Two of the five rules were changed because of that, so **the rules are newer than the numbers**.
-- **No token saving is proven**, and the differences to ponytail are not certain. It was one run per task, 18 tasks with
-  Claude Haiku 5.5 and two small new projects with Haiku 5.5 and Sonnet 5.6.
-- **The guard** in its present form has not been measured with an agent. What is known: 28 of 105 sessions ended without a
-  test run after the last edit. Of 66 results 3 failed the project's own tests, two with an older lean-code and one with
-  ponytail. Of 30 functions that it called unused in the history of eight public repositories, 28 were never used again; it
-  was tuned on these repositories.
+What you should know about these numbers:
+
+- The small changes were **chosen** because they break a test in another file. That is rarer in daily work: with the new
+  features it happened in 1 of 22 sessions.
+- The rules were adjusted on the tasks with new features. So in your project, expect less than the 39% shorter code that Haiku
+  wrote; with Sonnet it was 21%.
+- **It costs more when there is something to correct**, about $0.002 per change, and you wait for your tests. No saving of
+  tokens is proven.
+- The author wrote the tasks. Where nothing else is said, the model is Claude Haiku 5.5. In Antigravity, Gemini 4 neon ran the
+  tests by itself in all 20 sessions, so the guard found less to do: one broken test. With Codex it was only tested that
+  everything works.
 
 All numbers, misses and raw data: [with an agent](bench/results/ab.md), [without](bench/results/offline.md).
+
+## Why not something simpler?
+
+**One line in `CLAUDE.md`: "run all tests before you finish".** If broken tests are your only problem, take that line. It worked
+as well as the guard and cost the same. This is what it does not do:
+
+- **A result in any case.** With vitest or Create React App `npm test` can wait for changes and never end. In our React project
+  the agent waited ten minutes for it in 6 of 9 sessions. The guard starts the tests in a way that they end, and stops them
+  after two minutes.
+- **Shorter code.** With that line the agent writes as much as without it.
+- **Copies and unused functions.** The tests pass with both.
+
+**[ponytail](https://github.com/DietrichGebert/ponytail).** It gives the agent advice before it writes, and its review runs when
+somebody asks for it. The check of lean-code starts by itself, while the agent is still there to correct its work. If only the
+length of the code counts for you, there is no clear winner: ponytail is shorter in new projects, lean-code in existing ones
+with Haiku, and with Sonnet they are equal. The rules of lean-code add about 230 tokens to a session, those of ponytail about
+2,100. Take one of the two: in an earlier trial with both the code was longer than with lean-code alone.
 
 ## Install
 
@@ -56,17 +87,18 @@ project with git. If your project has no git yet, run `git init` in its folder.
 
 **Claude Code**
 
-1. Open Claude Code and type these two lines where you usually write your request, one after the other:
+1. Run this line in a terminal:
 
-   ```text
-   /plugin marketplace add Ibrahim-Taskiran/lean-code
-   /plugin install lean-code@lean-code
+   ```sh
+   claude plugin install lean-code --marketplace Ibrahim-Taskiran/lean-code
    ```
 
-2. Close Claude Code and open it again in your project.
+   In the desktop app, or if your version does not know `--marketplace`, type these two lines where you usually write your
+   request: `/plugin marketplace add Ibrahim-Taskiran/lean-code`, then `/plugin install lean-code@lean-code`.
+2. Open Claude Code in your project, or close it and open it again.
 3. Ask for a small change to the code. When the agent is done, you see a line that starts with `lean-code: 1 file`.
 
-To remove it: `/plugin uninstall lean-code@lean-code`.
+To remove it: `claude plugin uninstall lean-code@lean-code`.
 
 **Codex**
 
@@ -111,17 +143,19 @@ also when the agent or a pulled branch has changed the test script. So turn it o
 trust. A cloned repository cannot bring a command of its own: only your `.git/config` counts. If you let the agent run every
 git command without asking, you will not see the question.
 
-## Compared with ponytail
+## What runs on your computer
 
-[ponytail](https://github.com/DietrichGebert/ponytail) gives the agent advice before it writes, and its review runs when
-somebody asks for it. lean-code gives advice as well, but its check starts by itself, while the agent is still there to
-correct its work.
+Two Python files in [`lean-code/scripts`](lean-code/scripts) without other packages. They start at the beginning of a session
+and when the agent stops, and call git, ctags if you have it, and the test command that you have approved. They keep an index
+in `.lean-code/` in your project and notes in `.git/lean-code/`; you can delete both at any time. Nothing is sent anywhere, and
+there is no telemetry.
 
 ## Limits
 
 - You wait for your tests after every change to the code. Tests that take more than 120 seconds are stopped and stay off until
   you set another command, for example one that runs only the fast tests. Tests that need a running editor or device, such as
   Unity tests, are not suited.
+- Tests that fail at random can send the agent after an error that it did not make.
 - The guard starts when code has changed. A change to JSON, YAML or CSS files alone does not start the tests.
 - If more than 60 files changed, the guard only runs the tests, also in repositories with more than 5000 files. There,
   `lean.py index` once turns on the rest.
