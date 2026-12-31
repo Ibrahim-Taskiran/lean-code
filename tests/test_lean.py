@@ -664,6 +664,15 @@ class TestGit(Base):
         self.assertFalse(lean._worth_a_turn('DUP      x.py:1-9 ≈ y.py:3-11 (90 tokens, structural)'))
         self.assertFalse(lean._worth_a_turn('PATTERN  x.py:1-9 ≈ 7 files (90 tokens, exact)'))
 
+    def test_check_takes_a_path_through_a_link(self):   # macOS: the temporary folder is behind one
+        link = os.path.join(self.tmp, 'link')
+        if os.name == 'nt':
+            subprocess.run(['cmd', '/c', 'mklink', '/J', link, self.root], check=True, capture_output=True)
+        else:
+            os.symlink(self.root, link)
+        write(self.root, 'src/ui/table.ts', COPY_TS)
+        self.assertIn('SAME', run(self.root, 'check', os.path.join(link, 'src/ui/table.ts')))
+
     def test_check_reports_paths_it_cannot_check(self):
         self.assertIn('note: nope.py is not a file', run(self.root, 'check', 'nope.py'))
         self.assertIn('note: src is not a file', run(self.root, 'check', 'src'))

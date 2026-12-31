@@ -534,8 +534,8 @@ def cmd_check(a):
     dirty = _dirty(root)
     paths = dirty
     if a.files:
-        # agents pass paths relative to the cwd or to the root
-        paths = [rel(root, f if os.path.exists(f) else os.path.join(root, f)) for f in a.files]
+        # agents pass paths relative to the cwd or to the root, and git names the root without symbolic links
+        paths = [rel(os.path.realpath(root), os.path.realpath(f if os.path.exists(f) else os.path.join(root, f))) for f in a.files]
         for p in paths[:]:
             if p.startswith('../') or not os.path.isfile(os.path.join(root, p)) and p not in (dirty or ()):
                 print(f'note: {p} is not a file in this project, skipped')
