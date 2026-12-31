@@ -8,5 +8,5 @@
   "homepage": "https://github.com/Ibrahim-Taskiran/lean-code",
   "repository": "https://github.com/Ibrahim-Taskiran/lean-code",
   "license": "MIT",
-  "keywords": ["code-reuse", "duplication", "dead-code", "tests", "tokens", "hooks"]
+  "keywords": ["code-quality", "clean-code", "duplicate-code", "dead-code", "code-reuse", "tests", "hooks"]
 }

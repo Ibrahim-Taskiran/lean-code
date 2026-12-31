@@ -7,8 +7,7 @@
             "type": "command",
             "shell": "bash",
             "timeout": 15,
-            "command": "for p in python3 python py; do \"$p\" -c '' 2>/dev/null && exec \"$p\" -I \"${CLAUDE_PLUGIN_ROOT}/lean-code/scripts/lean.py\" hook; done; exit 0",
-            "commandWindows": "py -3 -I -c \"import os, runpy; runpy.run_path(os.environ['CLAUDE_PLUGIN_ROOT'] + '/lean-code/scripts/lean.py', run_name='__main__')\" hook"
+            "command": "python3 -I --version >/dev/null 2>&1 && exec python3 -I \"${CLAUDE_PLUGIN_ROOT}/lean-code/scripts/lean.py\" hook; python -I --version >/dev/null 2>&1 && exec python -I \"${CLAUDE_PLUGIN_ROOT}/lean-code/scripts/lean.py\" hook; py -3 -I --version >/dev/null 2>&1 && exec py -3 -I \"${CLAUDE_PLUGIN_ROOT}/lean-code/scripts/lean.py\" hook; exit 0"
           }
         ]
       }
@@ -21,8 +20,7 @@
             "shell": "bash",
             "timeout": 180,
             "statusMessage": "lean-code checks the change",
-            "command": "for p in python3 python py; do \"$p\" -c '' 2>/dev/null && exec \"$p\" -I \"${CLAUDE_PLUGIN_ROOT}/lean-code/scripts/lean.py\" hook; done; exit 0",
-            "commandWindows": "py -3 -I -c \"import os, runpy; runpy.run_path(os.environ['CLAUDE_PLUGIN_ROOT'] + '/lean-code/scripts/lean.py', run_name='__main__')\" hook"
+            "command": "python3 -I --version >/dev/null 2>&1 && exec python3 -I \"${CLAUDE_PLUGIN_ROOT}/lean-code/scripts/lean.py\" hook; python -I --version >/dev/null 2>&1 && exec python -I \"${CLAUDE_PLUGIN_ROOT}/lean-code/scripts/lean.py\" hook; py -3 -I --version >/dev/null 2>&1 && exec py -3 -I \"${CLAUDE_PLUGIN_ROOT}/lean-code/scripts/lean.py\" hook; exit 0"
           }
         ]
       }

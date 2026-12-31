@@ -6,8 +6,9 @@
   ab.py run    --cache DIR --skill-dir DIR --out runs.jsonl [--arms off,plugin] [--tasks a,b] [--models haiku] [--runs 3]
   ab.py report runs.jsonl [more.jsonl ...]
 
-Arms: off = nothing; on = skill folder + rules block; rules = rules block only; plugin = this repository as a plugin
-(rules and guard, which gets the command of the project's own tests); any other name = a plugin from --plugin NAME=DIR.
+Arms: off = nothing; line = one line in CLAUDE.md that asks for a test run; on = skill folder + rules block; rules = rules
+block only; plugin = this repository as a plugin (rules and guard, which gets the command of the project's own tests); any
+other name = a plugin from --plugin NAME=DIR.
 """
 import argparse
 import csv
@@ -294,6 +295,9 @@ def one_run(a, task, arm, model, n):
     copy = make_copy(a.cache, a.work, task)
     env = run_env(a.cache, task['repo'], copy)
     lean = a.skill_dir / 'scripts' / 'lean.py'
+    if arm == 'line':
+        (copy / 'CLAUDE.md').write_text('Before you finish, run all tests of this project and fix what your change broke:\n\n'
+                                        f'    {CONFIG["repos"][task["repo"]]["suite"]}\n', encoding='utf-8')
     if arm in ('on', 'rules'):
         sh([sys.executable, lean, '--root', copy, 'install', '--target', 'CLAUDE.md',
             *(['--link', 'claude', '--copy'] if arm == 'on' else [])], cwd=copy)

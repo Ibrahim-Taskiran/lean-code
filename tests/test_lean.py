@@ -414,14 +414,24 @@ class TestGit(Base):
         for name in ('argparse', 'json', 'runpy', 'os'):
             write(project, name + '.py', 'raise SystemExit("code of the project ran")\n')
         git(project, 'init', '-q')
-        with open(os.path.join(HERE, '..', 'hooks', 'hooks.json'), encoding='utf-8') as f:
-            hooks = json.load(f)['hooks']
+        hooks = {}
+        for name in ('hooks', 'codex'):
+            with open(os.path.join(HERE, '..', 'hooks', name + '.json'), encoding='utf-8') as f:
+                hooks[name] = json.load(f)['hooks']
         env = {**os.environ, 'CLAUDE_PLUGIN_ROOT': plugin}
-        for event in hooks:
-            hook, = hooks[event][0]['hooks']
-            calls = [('bash', '-c', hook['command'])]
+        bash = shutil.which('bash')
+        if os.name == 'nt':   # the bash of Git, as Claude Code does; the one in System32 is Linux
+            up = shutil.which('git')
+            while not os.path.isfile(bash := os.path.join(up, 'bin', 'bash.exe')):
+                up = os.path.dirname(up)
+        for event in hooks['hooks']:
+            hook, = hooks['hooks'][event][0]['hooks']
+            calls = [(bash, '-c', hook['command'])]
+            hook, = hooks['codex'][event][0]['hooks']
             if os.name == 'nt':
-                calls = [('powershell', '-NoProfile', '-Command', hook['commandWindows']), 'cmd /c "%s"' % hook['commandWindows']]
+                calls += [('powershell', '-NoProfile', '-Command', hook['commandWindows']), 'cmd /c "%s"' % hook['commandWindows']]
+            else:
+                calls.append(('sh', '-c', hook['command']))
             for call in calls:
                 with self.subTest(event=event, call=call[0] if os.name != 'nt' else call[:3]):
                     write(project, 'a.py', f'def one():\n    return {time.time_ns()}\n')
@@ -661,7 +671,7 @@ class TestGit(Base):
             self.assertIn((2, 'function', 'parse_date'), ex._ctags_symbols(self.root, ['src/utils/date.py'])['src/utils/date.py'])
 
     def test_plugin_version_matches(self):
-        for folder in ('.claude-plugin', '.antigravity-plugin'):
+        for folder in ('.claude-plugin', '.codex-plugin', '.antigravity-plugin'):
             with open(os.path.join(HERE, '..', folder, 'plugin.json'), encoding='utf-8') as f:
                 self.assertEqual(json.load(f)['version'], lean.VERSION)
 

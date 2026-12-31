@@ -20,7 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The plugin gives the agent the rules at session start, unless `AGENTS.md` or `CLAUDE.md` has them.
 - Rules for naming and for the messages that a user needs.
 - The JavaScript inside `.html` files is indexed and checked.
-- Plugin manifests for Claude Code (also read by Codex) and for Antigravity; CI on Linux, Windows and macOS.
+- Plugin manifests for Claude Code, Codex and Antigravity; CI on Linux, Windows and macOS.
 - Offline benchmark (`bench/offline.py`) and A/B harness (`bench/ab.py`) with their results.
 
 ### Removed

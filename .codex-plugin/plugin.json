@@ -1,0 +1,13 @@
+{
+  "name": "lean-code",
+  "version": "1.0.0",
+  "description": "AI writes short code that fits your project. When it is done, a guard runs your tests and reports copies and unused code.",
+  "author": {
+    "name": "Ibrahim Taskiran"
+  },
+  "homepage": "https://github.com/Ibrahim-Taskiran/lean-code",
+  "repository": "https://github.com/Ibrahim-Taskiran/lean-code",
+  "license": "MIT",
+  "keywords": ["code-quality", "clean-code", "duplicate-code", "dead-code", "code-reuse", "tests", "hooks"],
+  "hooks": "./hooks/codex.json"
+}
