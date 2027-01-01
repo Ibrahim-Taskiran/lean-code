@@ -49,7 +49,10 @@ what a program cannot judge, such as a good name, stays a rule.
 - **Python runs isolated** (`-I`), so a file such as `json.py` in the project is not loaded in place of Python's own module.
 - **You wait for the guard.** Claude Code could run it in the background and wake the agent up. But then your line is not
   shown, your next request changes the files while the tests run, and a session without a user ends before the result is there.
-- **Tests that take more than 120 seconds** are stopped and stay off until the command changes. Nobody waits twice.
+- **Tests that take more than 120 seconds** are stopped, and after the second time in a row they stay off until the command
+  changes. The first run may have to build everything: a `cargo test` that was stopped goes on from there the next time.
+- **"Passed" needs a test that ran.** Some test runners succeed without one, for example after a typing error in a filter.
+  If the output says so, your line says `no tests ran`.
 - **Related tests only on request.** They are faster, but they can miss a test, so the whole suite stays the first choice.
   The agent proposes them once, when the whole suite had to be stopped.
 - **The user sees one line** about every checked change. It does not go to the model.

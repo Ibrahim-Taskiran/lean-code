@@ -85,6 +85,8 @@ def setup(cache):
             sh([sys.executable, '-m', 'venv', cache / f'venv-{name}'])
         for cmd in repo['setup']:
             sh([c.replace('{venvpy}', str(py)).replace('{base}', str(base)) for c in cmd], cwd=base)
+        for src, dst in repo.get('copy', ()):   # its own tests need them too
+            shutil.copy(base / src, base / dst)
         fine, log = own_tests(cache, name, base)   # also builds what `warm` copies into the runs
         if not fine:
             sys.exit(f"{name}: its own tests fail before any change\n{log}")

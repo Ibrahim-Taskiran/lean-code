@@ -374,6 +374,11 @@ class TestGit(Base):
             self.assertEqual(lean._usual_test(self.root, tests), command)
         write(self.root, 'go.mod', 'module x\n')
         self.assertEqual(lean._usual_test(self.root, tests), 'go test ./...')
+        os.remove(os.path.join(self.root, 'go.mod'))
+        write(self.root, 'pyproject.toml', '')
+        self.assertEqual(lean._usual_test(self.root, tests), 'python -m pytest -q')
+        write(self.root, 'uv.lock', '')
+        self.assertEqual(lean._usual_test(self.root, tests), 'uv run python -m pytest -q')
 
     def test_hook_checks_the_javascript_inside_a_page(self):
         page = '<button onclick="save()">Save</button>\n<script>%s\nfunction save() { return 1; }\nfunction load() { return 2; }\nload();\n</script>\n'
@@ -426,14 +431,48 @@ class TestGit(Base):
         write(self.root, 'src/a&b.ts', 'bug')   # never as a part of a command
         self.assertIn('| tests not run, too many files or a special character', self.hook()[1])
 
+    def stop_after(self, code, out='', session='a'):
+        """(text for the agent, line for the user) when the tests end like this; the code None stands for too slow"""
+        event = json.dumps({'cwd': self.root, 'hook_event_name': 'Stop', 'session_id': session}).encode()
+        with mock.patch.object(lean, '_run', return_value=(code, out)), mock.patch('sys.stdin', mock.Mock(buffer=io.BytesIO(event))):
+            out = json.loads(run(self.root, 'hook'))
+        return out.get('reason', ''), out.get('systemMessage', '')
+
+    def test_hook_gives_slow_tests_a_second_try(self):
+        git(self.root, 'config', 'lean-code.test', 'cargo test')
+        once, off = '| tests stopped after 120 s, one more try after the next change |', '| tests stopped after 120 s and now off |'
+        for session, runs in (('a', ((None, once), (0, '| tests passed'), (None, once))),   # only two in a row count
+                              ('b', ((None, off),)), ('c', ((0, '| tests off, they take over 120 s |'),))):   # the next session knows
+            self.hook_output(hook_event_name='SessionStart', source='startup', session_id=session)
+            for i, (code, said) in enumerate(runs):
+                with self.subTest(session=session, i=i):
+                    write(self.root, 'src/a.py', f'x = "{session}{i}"\n')
+                    agent, user = self.stop_after(code, session=session)
+                    self.assertEqual(agent, '')
+                    self.assertIn(said, user)
+
+    def test_hook_does_not_call_it_passed_if_no_test_ran(self):
+        git(self.root, 'config', 'lean-code.test', 'x')
+        cargo = 'running %d tests\n\ntest result: ok. %d passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n'
+        for i, (out, said) in enumerate((   # as printed by cargo, node, vitest, jest, mocha and Python before 3.12
+                (cargo % (0, 0) * 2, 'no tests ran'), (cargo % (3, 3) + cargo % (0, 0), 'tests passed'),
+                ('ℹ tests 0\nℹ suites 0\nℹ pass 0\n', 'no tests ran'), ('ℹ tests 1\nℹ suites 0\nℹ pass 1\n', 'tests passed'),
+                ('\x1b[31mNo test files found, exiting with code 0\x1b[39m\n', 'no tests ran'),
+                ('No tests found, exiting with code 0\nTests:       5 passed, 5 total\n', 'tests passed'),
+                ('  0 passing (1ms)\n', 'no tests ran'), ('  10 passing (3ms)\n', 'tests passed'),
+                ('-----\nRan 0 tests in 0.000s\n\nOK\n', 'no tests ran'), ('Ran 10 tests in 0.1s\n\nOK\n', 'tests passed'),
+                ('', 'tests passed'))):   # says nothing, for example `mvn -q test`
+            with self.subTest(out=out):
+                write(self.root, 'src/a.py', f'x = {i}\n')
+                self.assertIn(f'| {said}', self.stop_after(0, out)[1])
+
     def test_hook_proposes_related_tests_if_all_take_too_long(self):
         def stop():
-            event = json.dumps({'cwd': self.root, 'hook_event_name': 'Stop'}).encode()
-            with mock.patch.object(lean, '_run', return_value=(None, '')), mock.patch('sys.stdin', mock.Mock(buffer=io.BytesIO(event))):
-                out = json.loads(run(self.root, 'hook'))
-            return out.get('reason', ''), out.get('systemMessage', '')
+            return self.stop_after(None)
         git(self.root, 'config', 'lean-code.test', 'npm test')
         write(self.root, 'package.json', '{"devDependencies": {"vitest": "4"}}')
+        write(self.root, 'src/a.py', 'x = 0\n')
+        self.assertEqual(stop()[0], '')   # the second try comes first
         write(self.root, 'src/a.py', 'x = 1\n')
         self.assertIn('git config lean-code.test "npx vitest related --run {files}"', stop()[0])
         self.assertIn('| tests stopped after 120 s and now off |', stop()[1])
@@ -442,8 +481,9 @@ class TestGit(Base):
         self.assertEqual(agent, '')   # proposed once
         self.assertIn('| tests off, they take over 120 s |', user)
         git(self.root, 'config', 'lean-code.test', 'npx vitest related --run {files}')
-        write(self.root, 'src/a.py', 'x = 3\n')
-        self.assertIn('| related tests stopped after 120 s', stop()[1])
+        for i, end in enumerate((', one more try', ' and now off')):
+            write(self.root, 'src/a.py', f'x = 3{i}\n')
+            self.assertIn('| related tests stopped after 120 s' + end, stop()[1])
         write(self.root, 'src/a.py', 'x = 4\n')
         self.assertIn('| related tests off, they', stop()[1])
         write(self.root, 'src/b.py', 'x = 5\n')   # other files, other tests

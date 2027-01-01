@@ -38,16 +38,17 @@ nothing, so that costs 0 tokens. You get one line in any case.
 
 ## Does it help?
 
-Measured with version 1.0.0 in more than 300 real Claude Code sessions in public projects. Version 1.1.0 has the same rules and
-the same checks:
+Measured in more than 450 real Claude Code sessions in public projects, with Claude Haiku 5.5, Sonnet 5.6 and Opus 5.6:
 
 | | no skill | one line in `CLAUDE.md`* | [ponytail](https://github.com/DietrichGebert/ponytail) | lean-code |
 |---|---|---|---|---|
 | **A change breaks a test in another file**: all tests pass at the end | 12 of 24 | **24 of 24** | 12 of 24 | **24 of 24** |
-| the same with a stronger model, Sonnet 5.6 | 6 of 8 | **8 of 8** | 6 of 8 | **8 of 8** |
+| the same with a stronger model, Sonnet 5.6 | 26 of 32 | **32 of 32** | 6 of 8 | **32 of 32** |
+| the same with the strongest one, Opus 5.6 | 21 of 24 | **24 of 24** | | **24 of 24** |
 | **A change removes the last use of a function**: the function is gone at the end | 0 of 8 | 0 of 8 | 0 of 8 | **8 of 8** |
 | **New feature**: added lines of code | 58 | 54 | 42 | **33** |
 | the same with Sonnet 5.6, larger features | 77 | | **57** | **58** |
+| the same with Opus 5.6, larger features | 91 | | **77** | **60** |
 | **New project**: lines of code | 189 | | **161** | 170 |
 | New project: says that a list is empty / survives a damaged file | **6** / **6** of 6 | | 1 / 4 of 6 | **6** / **6** of 6 |
 | Cost per small change / new feature | $0.008 / $0.012 | $0.010 / $0.013 | $0.008 / $0.011 | $0.010 / $0.012 |
@@ -57,19 +58,24 @@ version 5.3.3; its rules are the same in 5.4.0, the newest one in December 2026.
 
 What you should know about these numbers:
 
-- **The guard is rarely wrong.** In the 87 sessions with lean-code it reported something 26 times. 23 times the agent corrected
-  it, twice a test had failed at random, and once the agent kept a copy and said why.
-- The changes in the first three rows were **chosen** because the guard can find something there. That is rarer in daily work:
+- **The guard is rarely wrong.** In the 144 sessions with lean-code it reported something 37 times. 32 times the agent corrected
+  it, three times a test had failed at random, and twice the agent kept a copy and said why.
+- **The stronger the model, the less the guard has to do.** Without help Opus left a broken test in only one of the eight tasks,
+  but there in three of three sessions. Each time it said that it had not run the tests.
+- The changes in the first four rows were **chosen** because the guard can find something there. That is rarer in daily work:
   with the new features a test broke in 1 of 22 sessions.
 - The rules were adjusted on the tasks with new features. So in your project, expect less than the 39% shorter code that Haiku
-  wrote; with Sonnet it was 21%.
+  wrote; with Sonnet it was 21%, with Opus 27%. Between lean-code and ponytail there is no proven difference with Sonnet or
+  Opus: the 17 lines between them with Opus come from one task of nine.
 - **Subagents** got the rules only in 1.1.0. In nine larger tasks that a subagent did with Haiku, the code was 37% shorter than
   with 1.0.0, one session per task and version.
-- **It costs more when there is something to correct**, $0.002 to $0.005 per change with Haiku, and you wait for your tests. No
-  saving of tokens is proven.
-- The author wrote the tasks, and looked at empty lists and damaged files only after the runs. Where nothing else is said, the model is Claude Haiku 5.5. In Antigravity, Gemini 4 neon ran the
-  tests by itself in all 20 sessions, so the guard found less to do: one broken test. With Codex it was only tested that
-  everything works.
+- **It costs more when there is something to correct**, $0.002 to $0.005 per change with Haiku, about $0.01 with Sonnet and
+  Opus, and you wait for your tests, 20 to 60 seconds here. No saving of tokens is proven.
+- The author wrote the tasks, and looked at empty lists and damaged files only after the runs. Where nothing else is said, the
+  model is Haiku and the version is 1.0.0. Opus, and 24 of the 32 small changes with Sonnet, ran with 1.1.1, which
+  has the same rules and the same checks.
+- In Antigravity, Gemini 4 neon ran the tests by itself in all 20 sessions, so the guard found less to do: one broken test. With
+  Codex it was only tested that everything works.
 
 All numbers, misses and raw data: [with an agent](bench/results/ab.md), [without](bench/results/offline.md).
 
@@ -79,8 +85,8 @@ All numbers, misses and raw data: [with an agent](bench/results/ab.md), [without
 as well as the guard and cost the same. This is what it does not do:
 
 - **A result in any case.** With vitest or Create React App `npm test` can wait for changes and never end. In our React project
-  the agent waited ten minutes for it in 6 of 9 sessions. The guard starts the tests in a way that they end, and stops them
-  after two minutes.
+  Haiku waited ten minutes for it in 6 of 9 sessions, Sonnet and Opus five to ten minutes in 4 of 18. The guard starts the
+  tests in a way that they end, and stops them after two minutes.
 - **Shorter code.** With that line the agent writes as much as without it.
 - **Copies and unused functions.** The tests pass with both.
 
@@ -91,10 +97,11 @@ once, gives up after three rounds, and does not collide with a test run of the a
 **[ponytail](https://github.com/DietrichGebert/ponytail).** It gives the agent advice before it writes, and its review runs when
 somebody asks for it. The check of lean-code starts by itself, while the agent is still there to correct its work. If only the
 length of the code counts for you, there is no clear winner: ponytail is shorter in new projects, lean-code in existing ones
-with Haiku, and with Sonnet they are equal. The rules of lean-code add about 230 tokens to a session, those of ponytail about
-2,100. ponytail also has things that lean-code does not have, such as commands for reviews, for an audit of the whole project
-and for pull requests. Take one of the two: in an earlier trial with both the code was longer than with lean-code alone. If
-something here is wrong or out of date, please open an [issue](https://github.com/Ibrahim-Taskiran/lean-code/issues).
+with Haiku, and with Sonnet and Opus there is no clear difference. The rules of lean-code add about 230 tokens to a session,
+those of ponytail about 2,100. ponytail also has things that lean-code does not have, such as commands for reviews, for an audit
+of the whole project and for pull requests. Take one of the two: in an earlier trial with both the code was longer than with
+lean-code alone. If something here is wrong or out of date, please open an
+[issue](https://github.com/Ibrahim-Taskiran/lean-code/issues).
 
 ## Install
 
@@ -178,8 +185,8 @@ Nothing is sent anywhere, and there is no telemetry.
 
 ## Limits
 
-- You wait for your tests after every change to the code. Tests that take more than 120 seconds are stopped and stay off until
-  you set another command. With vitest and jest the agent then proposes one that runs
+- You wait for your tests after every change to the code. Tests that take more than 120 seconds are stopped. If that
+  happens twice in a row, they stay off until you set another command. With vitest and jest the agent then proposes one that runs
   [only the tests of the changed files](docs/details.md#only-the-tests-of-the-changed-files). Tests that need a running editor
   or device, such as Unity tests, are not suited.
 - Tests that fail at random can send the agent after an error that it did not make.

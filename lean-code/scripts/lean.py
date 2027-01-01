@@ -27,7 +27,7 @@ import extract as ex  # noqa: E402
 os.environ['NoDefaultCurrentDirectoryInExePath'] = '1'  # Windows: do not run a git.exe planted in the project
 os.environ['GIT_OPTIONAL_LOCKS'] = '0'   # a look at the changes must not get in the way of a commit
 
-VERSION = '1.1.0'
+VERSION = '1.1.1'
 SCHEMA = '6'
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_BYTES = 1_000_000
@@ -515,8 +515,11 @@ _FINE = re.compile(r'^(?:[✓√✔]|ok\b|PASS\b|--- PASS|(?:Compiling|Checking|
                    r'python[\d.]*[\\/]lib[\\/]|[\\/]lib[\\/]python|\b0 (?:errors?|failed|failures?)\b(?!.*[1-9]\d* (?:error|fail))', re.I)
 _PLACE = re.compile(r'[\w.\\/\[\]-]+\.\w{1,6}(?:"?, line |:line |:|\()\d+')   # file and line, as most tools print it
 _USUAL_TEST = (('Cargo.toml', 'cargo test'), ('go.mod', 'go test ./...'), ('.sln', 'dotnet test'), ('.csproj', 'dotnet test'),
-               ('pyproject.toml', 'python -m pytest -q'), ('pom.xml', 'mvn -q test'))
+               ('uv.lock', 'uv run python -m pytest -q'), ('pyproject.toml', 'python -m pytest -q'), ('pom.xml', 'mvn -q test'))
 _RELATED_TESTS = (('"vitest"', 'npx vitest related --run {files}'), ('"jest"', 'npx jest --findRelatedTests --passWithNoTests {files}'))
+# what test runners print when they succeed without a test, and what they print about tests that ran
+_NO_TESTS = re.compile(r'^(?:\S )?\s*(?:No tests? (?:files )?found|running 0 tests|Ran 0 tests|tests 0$|0 passing)', re.M)
+_TESTS_RAN = re.compile(r'\b[1-9]\d* (?:tests?|passed|passing)\b|\btests [1-9]')
 _SHELL = re.compile(r'[\x00-\x1f"\'`%&|;<>!^*?]|\$\(')   # a file name with one of these could run as a command
 _NO_RULES = {'Explore', 'Plan', 'claude-code-guide', 'fork'}   # subagents that write no code or know the conversation
 
@@ -524,7 +527,7 @@ _NO_RULES = {'Explore', 'Plan', 'claude-code-guide', 'fork'}   # subagents that 
 def _memory(root, session, start):
     """(file, HEAD, what the guard remembers). One file per session, in the git directory, so it never shows up in the project
     and does not depend on the index. head, files, time: what has been checked and when, as a commit and as time and size of
-    the files that differed from it. told, slow, state, line, rounds: see _check_turn and _test."""
+    the files that differed from it. told, late, slow, state, line, rounds: see _check_turn and _test."""
     name = 'rev-parse', '--git-path', 'lean-code'
     folder, *head = (git(root, *name, 'HEAD') or git(root, *name)).splitlines()
     folder, head = os.path.join(root, folder), head[0] if head else EMPTY_TREE
@@ -535,7 +538,7 @@ def _memory(root, session, start):
         last = _load(old[-1][1]) if old else {}
         for _, p in old[:-20]:
             os.remove(p)
-        return path, head, {k: last[k] for k in ('told', 'slow') if k in last}
+        return path, head, {k: last[k] for k in ('told', 'late', 'slow') if k in last}
     # No SessionStart here: `git init` came later, or the plugin is new. A project that was born today is new work.
     times = (git(root, 'log', '-100', '--format=%ct') or '').split()
     young = len(times) < 100 and times and time.time() - int(times[-1]) < 86400
@@ -654,12 +657,17 @@ def _test(root, command, changed, memory):
     t0 = time.time()
     code, out = _run(root, command)
     if code is None:
+        if memory.get('late') != command:   # it may have had to build everything first; the next run goes on from there
+            memory['late'] = command
+            return f'{tests} stopped after {TEST_SECONDS} s, one more try after the next change', []
         memory['slow'] = command   # do not make the user wait again; another command or other files start a new try
         return f'{tests} stopped after {TEST_SECONDS} s and now off', None
+    memory.pop('late', None)
     if code:
         return 'TESTS FAIL', _failures(out) or [f'exit code {code}']
-    if tests != 'tests' and re.search(r'^\s*No tests? (?:files )?found', out, re.M):
-        return 'no related tests', []
+    out = _ANSI.sub('', out)
+    if _NO_TESTS.search(out) and not _TESTS_RAN.search(out):
+        return 'no tests ran' if tests == 'tests' else 'no related tests', []
     return f'{tests} passed ({time.time() - t0:.0f} s)', []
 
 

@@ -5,7 +5,85 @@ and hyperfine (Rust). Hidden tests, which the agent never sees, decide whether a
 tasks: `bench/tasks`, raw data: `ab-round*.jsonl`. Changes are geometric means of the ratios per task to the sessions without
 a skill, with a bootstrap 95% interval.
 
-**Round 5 measures version 1.0.0.** Rounds 1 to 4 show how it got there, round 6 the rules for subagents in 1.1.0.
+**Round 5 measures version 1.0.0.** Rounds 1 to 4 show how it got there, round 6 the rules for subagents in 1.1.0, round 7
+stronger models.
+
+## Round 7: Opus 5.6 and Sonnet 5.6 (version 1.1.1, 171 sessions)
+
+The rules and the checks are those of 1.0.0. New is how the guard handles slow and missing tests. Same tasks, projects, setups and
+Claude Code (2.1.358) as in round 5, effort medium. All setups of a group ran side by side. Raw data: `ab-round7-*.jsonl`.
+
+### Small changes that break a test in another file (144 sessions)
+
+| Opus 5.6, three sessions per task and setup | off | lean-code | one line |
+|---|---|---|---|
+| **The project's tests pass at the end** | 21 of 24 | **24 of 24** | **24 of 24** |
+| The change itself is right (hidden test) | 24 of 24 | 24 of 24 | 24 of 24 |
+| The agent ran tests after its last edit | 18 of 24 | 22 of 24 | 22 of 24 |
+| Cost | $0.240 | $0.249, +11% [0, +29] | $0.248, +14% [-5, +51] |
+| Seconds, mean / median | 45 / 42 | 64 / 57 | 96 / 52 |
+
+| Sonnet 5.6, three sessions per task and setup | off | lean-code | one line |
+|---|---|---|---|
+| **The project's tests pass at the end** | 20 of 24 | **24 of 24** | **24 of 24** |
+| The change itself is right (hidden test) | 24 of 24 | 24 of 24 | 24 of 24 |
+| The agent ran tests after its last edit | 20 of 24 | 24 of 24 | 24 of 24 |
+| Cost | $0.129 | $0.142, +15% [-1, +38] | $0.142, +18% [+2, +45] |
+| Seconds, mean / median | 39 / 34 | 65 / 59 | 88 / 52 |
+
+- **Strong models mostly keep the tests in order by themselves.** Six of the seven sessions with a broken test belong to one task,
+  the text of an empty table (`ch4`), and there it happened in all six sessions without help. Every time the agent changed the
+  text in the code and in an end-to-end test, did not see the unit test that looks for `/no entries/i`, and said that it had not
+  run the tests.
+- In the seventh session Sonnet did run tests, and 17 failed for another reason: two test files of mkdocs fail if they run in
+  that order, also without any change. It took this for a problem of the installation and missed the test that it had broken.
+- **The guard reported a failed test in 10 of the 48 sessions.** Nine times the change had broken it, and the agent corrected all
+  nine. Once a test failed at random, the one from round 5 that fails when a minute ends while it runs. Opus found that out with
+  one more run of the tests, changed nothing and said so.
+- In all 57 sessions with lean-code of this round the line for the user ended with `tests passed`. The new messages for slow
+  and missing tests never appeared where tests had run.
+- **The one line does the same job for the same price**, as in round 5. In 4 of the 18 sessions in
+  the React project the agent started `npm test` in a way that does not end, and waited until its own time limit, five to ten
+  minutes. In the other 44 sessions the line was faster than the guard, 54 against 65 seconds in the mean of all.
+- lean-code does not make small changes shorter: -1% [-3, 0] lines of code with Opus, +7% [-1, +21] with Sonnet.
+
+### Larger features (27 sessions)
+
+| Opus 5.6, nine tasks, one session per task and setup | off | lean-code | ponytail |
+|---|---|---|---|
+| Solved (hidden test), and the project's tests pass | 9 of 9 | 9 of 9 | 9 of 9 |
+| **Added lines of code** | 91 | **60, -27% [-38, -16]** | **77, -22% [-27, -15]** |
+| The helper that the project already has is used | 6 of 7 | 7 of 7 | 7 of 7 |
+| Cost | $0.566 | $0.554, +9% [-6, +30] | $0.553, -1% [-11, +14] |
+| Seconds, mean / median | 91 / 81 | 95 / 83 | 85 / 67 |
+
+- **Both make the code shorter, and neither is better.** Compared directly, lean-code wrote -6% [-24, +12] lines, less than
+  ponytail in 4 of 9 tasks. The means differ because of one task (`rs5`: 296 lines without a skill, 141 with lean-code, 297 with
+  ponytail); without it they are 50 and 49.
+- The guard reported one copy, the column settings of a table. Opus kept it and said why.
+- The rules were adjusted on these tasks with Haiku, so expect less in your project.
+
+### What happened on the way
+
+- The plan had one session per task and setup for the small changes. After the first 24 with Opus it was raised to three, as with
+  Haiku in round 5, because they had used little of the usage limit. Until then it was 7 of 8 without help, 8 of 8 with the
+  line and 8 of 8 with lean-code. The results of Sonnet were not known yet.
+- **18 sessions with Sonnet do not count.** Files had disappeared from the Python environment of mkdocs, which was in a temporary
+  folder, so every run of its tests failed with `No module named pytest`, in all three setups alike. All projects were set up
+  anew in another folder, and the 18 sessions were run again.
+- That showed an error in `ab.py setup`: on a new computer the setup of the React project failed, because its `.env` was missing.
+  It is corrected.
+
+### The second try for slow tests
+
+hyperfine built from nothing on one processor core, three changes one after the other. The limit was set to 70 instead of 120
+seconds for both versions, so that the first build does not fit in:
+
+| | 1.1.0 | 1.1.1 |
+|---|---|---|
+| First change | stopped after 70 s and now off | stopped after 70 s, one more try after the next change |
+| Second change | off | tests passed (54 s) |
+| Third change | off | tests passed (19 s) |
 
 ## Round 6: rules for subagents (version 1.1.0, 18 sessions)
 
@@ -383,11 +461,11 @@ It should look clean and also work on my phone.
 - The author of the plugin wrote the tasks and the hidden tests, and chose two groups of tasks for the guard: the small
   changes and the ones that remove the last use of a function. The rules were adjusted on the 18 tasks with new features,
   which were used again in round 5.
-- Three sessions per task and setup for the small changes with Haiku and for the new projects, one or two elsewhere. Mostly
-  Haiku 5.5, the smallest model.
+- Three sessions per task and setup for the small changes and for the new projects, one or two elsewhere. Removed functions
+  and subagents were measured only with Haiku 5.5, the smallest model, and Opus 5.6 only with small changes and larger features.
 - Three well-known public repositories, which the models may know. Claude Code, a small trial with Antigravity, no measurement
   with Codex.
-- Not all setups ran at the same time: in the small changes lean-code and the line ran some hours after the other two, on a
+- In round 5 not all setups ran at the same time: in the small changes lean-code and the line ran some hours after the other two, on a
   computer that had more or less to do. So the times are rough.
 - The harness refuses chained commands and everything that is not on its list, and nobody is there to allow them. That costs all
   setups turns, and some tests that a user would have allowed did not run.

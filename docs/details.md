@@ -30,10 +30,11 @@ UNUSED   formatTotal (src/utils/money.ts:14), only tests use it
   tests. Text and templates count as a use.
 - **Guard**: a hook at the end of a turn. It checks what changed since its last check in this session, also when the agent
   has committed it, but not what was pulled or what is inside a git submodule. It runs the tests first and then looks for
-  copies and unused functions. The tests run with `CI=1` and without input, so that vitest and others do not wait for changes,
-  and they are stopped after 120 seconds. If the agent's own test run or a subagent is still going on, the guard waits until
-  the agent comes back. It sends the agent back three times per turn at most. In a project with 1300 code files it takes 0.2 s
-  without changes, 0.5 s for one file, 2 s for ten and 10 s the first time, plus the time of your tests.
+  copies and unused functions. The tests run with `CI=1` and without input, so that vitest and others do not wait for
+  changes, and they are stopped after 120 seconds, twice in a row at most. If the agent's own test run or a subagent is still
+  going on, the guard waits until the agent comes back. It sends the agent back three times per turn at most. In a project
+  with 1300 code files it takes 0.2 s without changes, 0.5 s for one file, 2 s for ten and 10 s the first time, plus the time
+  of your tests.
 
 ## Only the tests of the changed files
 

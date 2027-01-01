@@ -5,6 +5,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.1.1] - 2027-01-01
+
+### Fixed
+
+- Tests that take more than 120 seconds get a second try after the next change before they stay off. A first run that had to
+  build everything, for example with `cargo test`, turned them off for good.
+- The line for the user says `no tests ran` instead of `tests passed` if the output of cargo, node, vitest, jest, mocha or
+  unittest says that there was no test.
+- In a project with a `uv.lock` the proposed test command is `uv run python -m pytest -q`.
+- `bench/ab.py setup` copies the `.env` of the React project before it runs its tests, so it works on a new computer.
+
+### Measured
+
+- 171 sessions with Opus 5.6 and Sonnet 5.6 (`bench/results/ab.md`, round 7). In tasks that break a test in another file, all tests
+  passed at the end in 48 of 48 sessions with lean-code and in 41 of 48 without. With Opus larger features got 27% shorter.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added
