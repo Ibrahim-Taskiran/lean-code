@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.1.1] - 2027-01-01
+
 ### Fixed
 
 - Tests that take more than 120 seconds get a second try after the next change before they stay off. A first run that had to

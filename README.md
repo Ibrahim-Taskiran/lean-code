@@ -72,8 +72,8 @@ What you should know about these numbers:
 - **It costs more when there is something to correct**, $0.002 to $0.005 per change with Haiku, about $0.01 with Sonnet and
   Opus, and you wait for your tests, 20 to 60 seconds here. No saving of tokens is proven.
 - The author wrote the tasks, and looked at empty lists and damaged files only after the runs. Where nothing else is said, the
-  model is Haiku and the version is 1.0.0. Opus, and 24 of the 32 small changes with Sonnet, ran with the version after 1.1.0,
-  which has the same rules and the same checks.
+  model is Haiku and the version is 1.0.0. Opus, and 24 of the 32 small changes with Sonnet, ran with 1.1.1, which
+  has the same rules and the same checks.
 - In Antigravity, Gemini 4 neon ran the tests by itself in all 20 sessions, so the guard found less to do: one broken test. With
   Codex it was only tested that everything works.
 

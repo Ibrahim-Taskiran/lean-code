@@ -8,7 +8,7 @@ a skill, with a bootstrap 95% interval.
 **Round 5 measures version 1.0.0.** Rounds 1 to 4 show how it got there, round 6 the rules for subagents in 1.1.0, round 7
 stronger models.
 
-## Round 7: Opus 5.6 and Sonnet 5.6 (commit 8fef317, after version 1.1.0, 171 sessions)
+## Round 7: Opus 5.6 and Sonnet 5.6 (version 1.1.1, 171 sessions)
 
 The rules and the checks are those of 1.0.0. New is how the guard handles slow and missing tests. Same tasks, projects, setups and
 Claude Code (2.1.358) as in round 5, effort medium. All setups of a group ran side by side. Raw data: `ab-round7-*.jsonl`.
@@ -79,7 +79,7 @@ Claude Code (2.1.358) as in round 5, effort medium. All setups of a group ran si
 hyperfine built from nothing on one processor core, three changes one after the other. The limit was set to 70 instead of 120
 seconds for both versions, so that the first build does not fit in:
 
-| | 1.1.0 | commit 8fef317 |
+| | 1.1.0 | 1.1.1 |
 |---|---|---|
 | First change | stopped after 70 s and now off | stopped after 70 s, one more try after the next change |
 | Second change | off | tests passed (54 s) |

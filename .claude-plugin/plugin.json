@@ -1,6 +1,6 @@
 {
   "name": "lean-code",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "AI writes short code that fits your project. When it is done, a guard runs your tests and reports copies and unused code.",
   "author": {
     "name": "Ibrahim Taskiran"
